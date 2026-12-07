@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="app-version" content="2">
+<title>រឿង 3D ខ្មែរ</title>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Noto+Sans+Khmer:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2f0fb;--card:#fff;--ink:#1b1733;--mute:#5d5880;--frame:#25205a;--acc:#ffc93c;--act:#ff5a5f;--line:#dcd8ef}
+@media (prefers-color-scheme:dark){:root{--bg:#13111f;--card:#1e1b30;--ink:#eeeaff;--mute:#a9a3cc;--line:#332e52}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Kantumruy Pro","Noto Sans Khmer",sans-serif}
+h1,h2{line-height:1.25;margin:0}
+button,select,textarea,input{font:inherit;color:inherit}
+.top{padding:14px 14px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top h1{font-size:24px}.top small{color:var(--mute);font-size:13px}
+#stage{margin:0 10px;background:var(--frame);border-radius:16px;padding:6px}
+#cv{display:block;width:100%;aspect-ratio:16/9;border-radius:11px;background:#87ceeb}
+.big #stage{position:fixed;inset:0;z-index:9;margin:0;border-radius:0;padding:0;display:grid;place-items:center;background:#000}
+.big #cv{width:min(100vw,177.78vh);height:auto;border-radius:0}
+.big .bar{position:fixed;z-index:10;bottom:0;left:0;opacity:.85}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px}
+.btn{min-height:48px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}
+.btn.go{background:var(--acc);color:#25205a;border-color:transparent}
+.btn.rec{background:var(--act);color:#fff;border-color:transparent}
+.btn.small{min-height:40px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.5}
+#status{padding:0 12px;font-size:14px;color:var(--mute);min-height:22px}
+.meter{height:6px;margin:4px 12px 0;border-radius:9px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 10px}
+.card h2{font-size:18px;margin-bottom:8px}
+textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:16px;line-height:1.8}
+#script{min-height:300px}#idea{min-height:80px}
+input[type=text],input[type=password],select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+label{display:block;font-weight:600;margin:10px 0 4px;font-size:15px}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.hint code{background:var(--bg);padding:1px 6px;border-radius:6px;font-family:inherit;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{min-height:38px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-size:14px;cursor:pointer}
+.chip b{color:var(--act)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.warn{background:#fff3d1;color:#4a3a00;border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+#upd{position:fixed;left:10px;right:10px;bottom:10px;z-index:20;background:#25205a;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#upd[hidden]{display:none}
+details summary{cursor:pointer;font-weight:700;font-size:18px;min-height:40px}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="top"><div><h1>រឿង 3D ខ្មែរ</h1><small id="ver"></small></div><button class="btn small" id="fs">⛶ ពេញអេក្រង់</button></header>
+<div id="stage"><canvas id="cv" width="1280" height="720"></canvas></div>
+<div class="bar">
+  <button class="btn go" id="play">▶ មើលសាកល្បង</button>
+  <button class="btn rec" id="rec">🎬 បង្កើត & ទាញយកវីដេអូ</button>
+  <button class="btn" id="stop" hidden>■ ឈប់</button>
+</div>
+<div class="meter"><i id="prog"></i></div>
+<div id="status"></div>
+
+<section class="card">
+  <h2>១. ប្រាប់គំនិតរឿង (AI សរសេរឲ្យ)</h2>
+  <textarea id="idea" placeholder="ឧ. ក្មេងប្រុសម្នាក់ជួយយាយលក់នំនៅផ្សារ ហើយបានរៀនពីភាពស្មោះត្រង់"></textarea>
+  <div class="row" style="margin-top:8px">
+    <button class="btn go" id="gen">✨ បង្កើតសាច់រឿង</button>
+    <select id="len" style="width:auto"><option value="30">៣០ វិនាទី</option><option value="60" selected>១ នាទី</option><option value="90">១.៥ នាទី</option></select>
+  </div>
+</section>
+
+<section class="card">
+  <h2>២. សាច់រឿង (កែបានផ្ទាល់)</h2>
+  <textarea id="script" spellcheck="false"></textarea>
+  <p class="hint">
+    បន្ទាត់និមួយៗ៖ <code>ឈ្មោះ(តួ)[សកម្មភាព]៖ ពាក្យនិយាយ</code> — [សកម្មភាព] មិនចាំបាច់ទេ តួអង្គនឹងធ្វើតាមពាក្យដែលគេនិយាយ<br>
+    ប្តូរឆាក៖ <code>[ឆាក៖ ផ្សារ]</code> — សួន · ផ្ទះ · ផ្សារ · វត្ត · ក្រុង · សាលា · សមុទ្រ · យប់
+  </p>
+  <p class="hint">សកម្មភាព (ចុចដើម្បីបញ្ចូល)៖</p>
+  <div class="chips" id="acts"></div>
+  <p class="hint">តួអង្គ (ចុចដើម្បីស្តាប់សំឡេង)៖</p>
+  <div class="chips" id="roles"></div>
+</section>
+
+<section class="card">
+  <details id="setDet">
+    <summary>⚙ ការកំណត់ (API Key)</summary>
+    <label for="azKey">Azure Speech key — សំឡេង ពិសិដ្ឋ / ស្រីមុំ</label>
+    <input type="password" id="azKey" autocomplete="off">
+    <label for="azReg">Azure region</label>
+    <input type="text" id="azReg" value="southeastasia">
+    <label for="gmKey">Gemini API key — សម្រាប់ AI សរសេររឿង</label>
+    <input type="password" id="gmKey" autocomplete="off">
+    <label for="gmModel">Gemini model</label>
+    <input type="text" id="gmModel" value="gemini-2.5-flash">
+    <div class="row" style="margin-top:10px"><button class="btn" id="saveSet">រក្សាទុក</button><button class="btn" id="chkUpd">🔄 ពិនិត្យអាប់ដេត</button></div>
+    <p class="hint">Azure៖ portal.azure.com → Create "Speech service" → Pricing F0 (ឥតគិតថ្លៃ) → Keys and Endpoint។<br>Gemini៖ aistudio.google.com → Get API key (ឥតគិតថ្លៃ)។</p>
+  </details>
+  <div class="warn" id="keyWarn" hidden>មិនទាន់មាន Azure key ទេ — កំពុងប្រើសំឡេងទូរស័ព្ទជំនួស (មិនអាចថតសំឡេងចូលវីដេអូបាន)។ សូមបញ្ចូល key នៅក្នុង ⚙ ការកំណត់។</div>
+</section>
+<div id="upd" hidden><span id="updMsg"></span><button class="btn small go" id="updGo">អាប់ដេតឥឡូវ</button></div>
+
+<script>
+{
+const APP_VERSION=2;
+const UPDATE_URL='https://raw.githubusercontent.com/onden168-dot/Rueng2D/main/app.html';
+const $=id=>document.getElementById(id);
+const cv=$('cv'),c=cv.getContext('2d'),W=1280,H=720;
+const FONT='"Noto Sans Khmer","Kantumruy Pro",sans-serif';
+const AND=window.Android||null;
+const say$=m=>{$('status').textContent=m};
+$('ver').textContent='កំណែ '+APP_VERSION;
+try{localStorage.removeItem('rueng_try')}catch(e){}
+
+/* ---------- storage + settings ---------- */
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+for(const k of['azKey','azReg','gmKey','gmModel']){const v=store.get(k);if(v)$(k).value=v}
+$('saveSet').onclick=()=>{for(const k of['azKey','azReg','gmKey','gmModel'])store.set(k,$(k).value.trim());checkKeys();say$('បានរក្សាទុក ✓')};
+function checkKeys(){$('keyWarn').hidden=!!$('azKey').value.trim()}
+checkKeys();if(!$('azKey').value.trim())$('setDet').open=true;
+
+/* ---------- auto update ---------- */
+let busyNow=false;
+async function checkUpdate(manual){
+  try{
+    const r=await fetch(UPDATE_URL+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+    const html=await r.text(),m=html.match(/name="app-version" content="(\d+)"/),v=m?+m[1]:0;
+    if(v>APP_VERSION&&/<\/html>\s*$/.test(html)){
+      store.set('rueng_html',html);store.set('rueng_ver',String(v));
+      $('updMsg').textContent='🎉 មានកំណែថ្មី '+v;$('upd').hidden=false;
+      if(!busyNow&&!manual)setTimeout(()=>{if(!busyNow)applyUpdate()},2500);
+    }else if(manual)say$('អ្នកកំពុងប្រើកំណែចុងក្រោយហើយ ✓');
+  }catch(e){if(manual)say$('ពិនិត្យអាប់ដេតមិនបាន៖ '+e.message)}
+}
+function applyUpdate(){if(location.protocol==='file:')location.replace('index.html');else location.reload()}
+$('updGo').onclick=applyUpdate;$('chkUpd').onclick=()=>checkUpdate(true);
+setTimeout(()=>checkUpdate(false),1500);
+
+/* ---------- http ---------- */
+async function http(url,headers,body,binary){
+  const r=await fetch(url,{method:'POST',headers,body});
+  if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,200));
+  return binary?r.arrayBuffer():r.text();
+}
+
+/* ---------- roles + actions ---------- */
+const VOICE={M:'km-KH-PisethNeural',F:'km-KH-SreymomNeural'};
+const ROLES={
+ 'បុរស':{v:'M',p:0,r:0,age:'adult',fem:0},'ពូ':{v:'M',p:-10,r:-6,age:'mid',fem:0},'តា':{v:'M',p:-20,r:-18,age:'old',fem:0},'ក្មេងប្រុស':{v:'M',p:32,r:6,age:'kid',fem:0},
+ 'នារី':{v:'F',p:0,r:0,age:'adult',fem:1},'មីង':{v:'F',p:-8,r:-5,age:'mid',fem:1},'យាយ':{v:'F',p:-16,r:-20,age:'old',fem:1},'ក្មេងស្រី':{v:'F',p:26,r:6,age:'kid',fem:1},
+ 'និទាន':{v:'F',p:-4,r:-8,narr:1}
+};
+const ALIAS={'ប្រុស':'បុរស','បង':'បុរស','គ្រូ':'បុរស','ស្រី':'នារី','បងស្រី':'នារី','អ្នកគ្រូ':'នារី','ប៉ា':'ពូ','ឪពុក':'ពូ','ម៉ាក់':'មីង','ម្តាយ':'មីង','លោកតា':'តា','ជីតា':'តា','លោកយាយ':'យាយ','ជីដូន':'យាយ','ក្មេង':'ក្មេងប្រុស','កូនប្រុស':'ក្មេងប្រុស','កូនស្រី':'ក្មេងស្រី','អ្នកនិទាន':'និទាន'};
+const roleOf=s=>{s=(s||'').trim();return ROLES[s]?s:ALIAS[s]||null};
+// action: [Khmer label, keywords...]; order = priority when several words match
+const ACTS=[
+ ['sampeah','សំពះ','សួស្តី','ជម្រាបសួរ','អរគុណ','សុំទោស','សូមស្វាគមន៍'],
+ ['cry','យំ','ទុក្ខព្រួយ','ក្រៀមក្រំ','ឈឺចាប់'],
+ ['laugh','សើច','ហាហា','កំប្លែង'],
+ ['dance','រាំ','ច្រៀង'],
+ ['run','រត់','ប្រញាប់'],
+ ['jump','លោត'],
+ ['hug','ឱប'],
+ ['sleep','ដេក','គេង','ងងុយ'],
+ ['eat','ញ៉ាំ','ហូប','បរិភោគ','ផឹក','ឆ្ងាញ់'],
+ ['sit','អង្គុយ'],
+ ['walk','ដើរ','ធ្វើដំណើរ'],
+ ['wave','គ្រវីដៃ','លាហើយ','លាសិន','ជួបគ្នាថ្ងៃក្រោយ','បាយបាយ'],
+ ['angry','ខឹង','មួម៉ៅ'],
+ ['surprised','វ៉ាវ','ភ្ញាក់ផ្អើល','ពិតមែនទេ','អូ៎'],
+ ['happy','សប្បាយ','រីករាយ','អបអរ','ល្អណាស់','អស្ចារ្យ'],
+ ['point','មើលទៅ','ចង្អុល','នៅទីនោះ'],
+ ['think','គិត','ប្រហែល','ហ្ហឹម','ឆ្ងល់'],
+ ['nod','បាទ','ចាស','យល់ព្រម','ត្រូវហើយ']
+];
+function actFrom(tag,text){
+  if(tag){tag=tag.trim();for(const a of ACTS)if(a[0]===tag||a.slice(1).includes(tag))return a[0];for(const a of ACTS)if(a.slice(1).some(k=>tag.includes(k)))return a[0]}
+  if(text)for(const a of ACTS)if(a.slice(1).some(k=>text.includes(k)))return a[0];
+  return null;
+}
+$('acts').innerHTML=ACTS.map(a=>`<button class="chip" data-a="${a[1]}">${a[1]}</button>`).join('');
+$('acts').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const ta=$('script'),p=ta.selectionStart||0,line=ta.value.lastIndexOf('\n',p-1)+1,col=ta.value.indexOf('៖',line);
+  const at=(col>-1&&col<(ta.value.indexOf('\n',line)+1||1e9))?col:p;ta.value=ta.value.slice(0,at)+'['+b.dataset.a+']'+ta.value.slice(at);store.set('script',ta.value);ta.focus()};
+$('roles').innerHTML=Object.keys(ROLES).map(k=>`<button class="chip" data-r="${k}">${k} <b>${ROLES[k].v==='M'?'ពិសិដ្ឋ':'ស្រីមុំ'}</b></button>`).join('');
+$('roles').onclick=async e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.r;
+  try{await unlockAudio();say$('កំពុងបង្កើតសំឡេង '+k+'…');const it={role:k,text:'សួស្តី! ខ្ញុំជា'+k+' រីករាយដែលបានជួបអ្នក។'};const buf=await getAudio(it);say$('');if(buf)playBuf(buf);else speakDevice(it)}catch(err){say$('កំហុស៖ '+err.message)}};
+
+/* ---------- script parse ---------- */
+const SAMPLE=`ចំណងជើង៖ ក្មេងស្មោះត្រង់
+[ឆាក៖ ផ្សារ]
+និទាន៖ នៅព្រឹកមួយ សុខា ដើរទៅជួយយាយលក់នំនៅផ្សារ។
+សុខា(ក្មេងប្រុស)[សំពះ]៖ ជម្រាបសួរយាយ! ចៅមកជួយយាយហើយ។
+យាយ(យាយ)[សប្បាយ]៖ ល្អណាស់ចៅ! ជួយយាយរៀបនំនេះផង។
+មីងស្រី(មីង)៖ នំនេះថ្លៃប៉ុន្មានដែរ ចៅ?
+សុខា(ក្មេងប្រុស)[ចង្អុល]៖ មួយពាន់រៀលបាទមីង។ មើលទៅ នំនេះឆ្ងាញ់ណាស់។
+មីងស្រី(មីង)[ញ៉ាំ]៖ អឺ ឆ្ងាញ់មែន! នេះលុយ ពីរម៉ឺនរៀល។
+និទាន[រត់]៖ សុខាឃើញថាមីងឲ្យលុយលើស ហើយរត់តាមទៅប្រគល់វិញ។
+[ឆាក៖ វត្ត]
+សុខា(ក្មេងប្រុស)៖ មីង! មីងឲ្យលុយខ្ញុំលើសហើយ នេះលុយអាប់។
+មីងស្រី(មីង)[ឱប]៖ អរគុណណាស់ចៅ! ចៅពិតជាក្មេងស្មោះត្រង់មែន។
+តា(តា)[គិត]៖ ភាពស្មោះត្រង់ គឺជាទ្រព្យដ៏មានតម្លៃបំផុត។
+សុខា(ក្មេងប្រុស)[រាំ]៖ សប្បាយចិត្តណាស់ថ្ងៃនេះ!`;
+const ta=$('script');ta.value=store.get('script3d')||SAMPLE;
+ta.addEventListener('input',()=>store.set('script3d',ta.value));
+function parse(txt){
+  const items=[];let title='';
+  for(const raw of txt.split('\n')){
+    const l=raw.trim();if(!l)continue;
+    let m=l.match(/^\[\s*ឆាក\s*[៖:]\s*(.+?)\s*\]$/);if(m){items.push({type:'scene',name:m[1]});continue}
+    m=l.match(/^ចំណងជើង\s*[៖:]\s*(.+)$/);if(m){title=m[1];continue}
+    m=l.match(/^([^()[\]៖:]{1,30}?)\s*(?:\(\s*([^)]+?)\s*\))?\s*(?:\[\s*([^\]]+?)\s*\])?\s*[៖:]\s*(.+)$/);
+    if(m){
+      const name=m[1].trim();let role=roleOf(m[2])||roleOf(name);
+      if(!role&&!m[2]&&!m[3]){items.push({type:'line',role:'និទាន',name:'និទាន',text:l,tag:null});continue}
+      role=role||'បុរស';items.push({type:'line',role,name:ROLES[role].narr?'និទាន':name,text:m[4],tag:m[3]||null});continue;
+    }
+    items.push({type:'line',role:'និទាន',name:'និទាន',text:l,tag:null});
+  }
+  if(!items.some(i=>i.type==='scene'))items.unshift({type:'scene',name:'សួន'});
+  else if(items[0].type!=='scene')items.unshift({type:'scene',name:items.find(i=>i.type==='scene').name});
+  return{title,items};
+}
+
+/* ---------- AI story ---------- */
+$('gen').onclick=async()=>{
+  const idea=$('idea').value.trim(),key=$('gmKey').value.trim();
+  if(!idea){say$('សូមសរសេរគំនិតរឿងជាមុនសិន');return}
+  if(!key){$('setDet').open=true;say$('សូមបញ្ចូល Gemini API key ក្នុង ⚙ ការកំណត់');return}
+  const secs=+$('len').value,lines=Math.round(secs/4.5);
+  const prompt=`You are a Khmer screenwriter for short 3D cartoons. Write a story in natural, spoken Khmer about: "${idea}".
+It must take about ${secs} seconds to read aloud: ${lines-2} to ${lines+1} lines, each line short (under 25 Khmer words).
+Output ONLY these lines, no markdown, no explanation:
+ចំណងជើង៖ <short Khmer title>
+[ឆាក៖ <one of: សួន, ផ្ទះ, ផ្សារ, វត្ត, ក្រុង, សាលា, សមុទ្រ, យប់>]
+<Khmer character name>(<role>)[<action>]៖ <what they say>
+និទាន[<action>]៖ <narration>
+Allowed roles exactly: បុរស, នារី, ពូ, មីង, តា, យាយ, ក្មេងប្រុស, ក្មេងស្រី.
+Allowed actions exactly (the character performs it on screen while speaking, pick the one that fits the words): ${ACTS.map(a=>a[1]).join(', ')}.
+Use at most 4 characters and 1 to 3 scenes. Each character keeps the same name and role. Use the Khmer colon ៖.`;
+  $('gen').disabled=true;say$('AI កំពុងសរសេររឿង…');
+  try{
+    const model=$('gmModel').value.trim()||'gemini-2.5-flash';
+    const txt=await http(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,{'Content-Type':'application/json'},JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.9}}),false);
+    const j=JSON.parse(txt);let out=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+    out=out.replace(/```[a-z]*\n?/g,'').trim();if(!out)throw new Error('AI មិនបានឆ្លើយ');
+    ta.value=out;store.set('script3d',out);setupStage(parse(out),0);say$('រួចរាល់! ចុច ▶ មើលសាកល្បង ឬ 🎬 បង្កើតវីដេអូ');
+  }catch(err){say$('កំហុស៖ '+err.message)}
+  $('gen').disabled=false;
+};
+
+/* ---------- audio ---------- */
+let ac=null,master=null,analyser=null,recDest=null;
+async function unlockAudio(){
+  if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();analyser=ac.createAnalyser();analyser.fftSize=512;
+    master.connect(analyser);master.connect(ac.destination);recDest=ac.createMediaStreamDestination();master.connect(recDest)}
+  if(ac.state==='suspended')await ac.resume();
+}
+const cache=new Map();
+const esc=s=>s.replace(/[<>&'"]/g,ch=>({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[ch]));
+const pct=n=>(n>=0?'+':'')+n+'%';
+async function getAudio(it){
+  const key=$('azKey').value.trim();if(!key)return null;
+  const r=ROLES[it.role]||ROLES['បុរស'],ck=it.role+'|'+it.text;
+  if(cache.has(ck))return cache.get(ck);
+  const reg=($('azReg').value.trim()||'southeastasia').toLowerCase();
+  const ssml=`<speak version='1.0' xml:lang='km-KH'><voice name='${VOICE[r.v]}'><prosody pitch='${pct(r.p)}' rate='${pct(r.r)}'>${esc(it.text)}</prosody></voice></speak>`;
+  const ab=await http(`https://${reg}.tts.speech.microsoft.com/cognitiveservices/v1`,{'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':'audio-24khz-96kbitrate-mono-mp3'},ssml,true);
+  const buf=await ac.decodeAudioData(ab);cache.set(ck,buf);return buf;
+}
+let curSrc=null,deviceTalk=false;
+function playBuf(buf){return new Promise(res=>{const s=ac.createBufferSource();s.buffer=buf;s.connect(master);s.onended=()=>{curSrc=null;res()};curSrc=s;s.start()})}
+function speakDevice(it){return new Promise(res=>{
+  const fb=it.text.length/9*1000+600;
+  if(!window.speechSynthesis){setTimeout(res,fb);return}
+  const u=new SpeechSynthesisUtterance(it.text);u.lang='km-KH';const r=ROLES[it.role];u.pitch=1+r.p/40;u.rate=1+r.r/100;
+  let d=false;const f=()=>{if(!d){d=true;res()}};u.onend=f;u.onerror=f;speechSynthesis.speak(u);setTimeout(f,fb*2.5+3000)})}
+const amp=new Uint8Array(512);
+function level(){if(!analyser||!curSrc)return deviceTalk?Math.max(0,Math.sin(performance.now()/60)):0;analyser.getByteTimeDomainData(amp);let s=0;for(const v of amp){const d=(v-128)/128;s+=d*d}return Math.min(1,Math.sqrt(s/amp.length)*6)}
+
+/* =====================================================================
+   Mini WebGL 3D engine
+   ===================================================================== */
+const g3=document.createElement('canvas');g3.width=W;g3.height=H;
+const gl=g3.getContext('webgl',{antialias:true,preserveDrawingBuffer:true});
+const HAS3D=!!gl;
+const M4={
+  id:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
+  mul(a,b){const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o},
+  T:(x,y,z)=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]),
+  S:(x,y,z)=>new Float32Array([x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1]),
+  X(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1])},
+  Y(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1])},
+  Z(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1])},
+  persp(f,a,n,fa){const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0])},
+  look(e,c,u){let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];let l=Math.hypot(...z);z=z.map(v=>v/l);
+    let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];l=Math.hypot(...x);x=x.map(v=>v/l);
+    const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+    return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1])},
+  nrm(m){const a=m[0],b=m[1],c=m[2],d=m[4],e=m[5],f=m[6],g=m[8],h=m[9],i=m[10];
+    const A=e*i-f*h,B=-(d*i-f*g),C=d*h-e*g,det=a*A+b*B+c*C||1e-6;
+    return new Float32Array([A/det,B/det,C/det,-(b*i-c*h)/det,(a*i-c*g)/det,-(a*h-b*g)/det,(b*f-c*e)/det,-(a*f-c*d)/det,(a*e-b*d)/det])}
+};
+const chain=(...ms)=>ms.reduce((a,b)=>M4.mul(a,b));
+let prog,U={},P={};
+if(HAS3D){
+  const vs=`attribute vec3 aP;attribute vec3 aN;uniform mat4 uVP,uM;uniform mat3 uNM;varying vec3 vN,vW;
+  void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=normalize(uNM*aN);gl_Position=uVP*w;}`;
+  const fs=`precision mediump float;uniform vec3 uC,uSun,uSky,uGnd,uFog,uEye;uniform float uEmit,uA,uDome;varying vec3 vN,vW;
+  void main(){
+    if(uDome>.5){float h=clamp(normalize(vW-uEye).y*1.6+.15,0.,1.);gl_FragColor=vec4(mix(uFog,uSky,h),1.);return;}
+    vec3 n=normalize(vN);float d=max(dot(n,normalize(uSun)),0.);vec3 hemi=mix(uGnd,uSky,n.y*.5+.5);
+    vec3 col=uC*(hemi*.6+d*.75*vec3(1.,.95,.86));col=mix(col,uC,uEmit);
+    float f=clamp((length(vW-uEye)-14.)/45.,0.,1.);gl_FragColor=vec4(mix(col,uFog,f*.75),uA);}`;
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+  prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+  for(const n of['uVP','uM','uNM','uC','uSun','uSky','uGnd','uFog','uEye','uEmit','uA','uDome'])U[n]=gl.getUniformLocation(prog,n);
+  const aP=gl.getAttribLocation(prog,'aP'),aN=gl.getAttribLocation(prog,'aN');
+  const mk=(pos,nor)=>{const b1=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b1);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);
+    const b2=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b2);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(nor),gl.STATIC_DRAW);return{b1,b2,n:pos.length/3}};
+  P.bind=(m)=>{gl.bindBuffer(gl.ARRAY_BUFFER,m.b1);gl.enableVertexAttribArray(aP);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b2);gl.enableVertexAttribArray(aN);gl.vertexAttribPointer(aN,3,gl.FLOAT,false,0,0)};
+  const quad=(p,n,a,b,c,d,nn)=>{for(const v of[a,b,c,a,c,d]){p.push(...v);n.push(...nn)}};
+  {const p=[],n=[],h=.5;
+   quad(p,n,[-h,-h,h],[h,-h,h],[h,h,h],[-h,h,h],[0,0,1]);quad(p,n,[h,-h,-h],[-h,-h,-h],[-h,h,-h],[h,h,-h],[0,0,-1]);
+   quad(p,n,[h,-h,h],[h,-h,-h],[h,h,-h],[h,h,h],[1,0,0]);quad(p,n,[-h,-h,-h],[-h,-h,h],[-h,h,h],[-h,h,-h],[-1,0,0]);
+   quad(p,n,[-h,h,h],[h,h,h],[h,h,-h],[-h,h,-h],[0,1,0]);quad(p,n,[-h,-h,-h],[h,-h,-h],[h,-h,h],[-h,-h,h],[0,-1,0]);P.box=mk(p,n)}
+  {const p=[],n=[],R=12,S=18;for(let i=0;i<R;i++)for(let j=0;j<S;j++){
+     const v=(a,b)=>{const t=a/R*Math.PI,f=b/S*Math.PI*2;return[Math.sin(t)*Math.cos(f),Math.cos(t),Math.sin(t)*Math.sin(f)]};
+     const A=v(i,j),B=v(i+1,j),C=v(i+1,j+1),D=v(i,j+1);for(const q of[A,B,C,A,C,D]){p.push(...q);n.push(...q)}}P.sph=mk(p,n)}
+  {const p=[],n=[],S=14;for(let j=0;j<S;j++){const a=j/S*Math.PI*2,b=(j+1)/S*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
+     for(const q of[[ca,0,sa],[cb,0,sb],[cb,1,sb],[ca,0,sa],[cb,1,sb],[ca,1,sa]]){p.push(...q);n.push(q[0],0,q[2])}
+     for(const q of[[0,1,0],[ca,1,sa],[cb,1,sb]]){p.push(...q);n.push(0,1,0)}for(const q of[[0,0,0],[cb,0,sb],[ca,0,sa]]){p.push(...q);n.push(0,-1,0)}}P.cyl=mk(p,n)}
+  {const p=[],n=[],S=14;for(let j=0;j<S;j++){const a=j/S*Math.PI*2,b=(j+1)/S*Math.PI*2;
+     const A=[Math.cos(a),0,Math.sin(a)],B=[Math.cos(b),0,Math.sin(b)],m=(a+b)/2;
+     for(const q of[A,B,[0,1,0]]){p.push(...q);n.push(Math.cos(m)*.7,.7,Math.sin(m)*.7)}for(const q of[[0,0,0],B,A]){p.push(...q);n.push(0,-1,0)}}P.cone=mk(p,n)}
+  {const p=[],n=[],l=Math.SQRT1_2;
+   quad(p,n,[-.5,0,.5],[0,1,.5],[0,1,-.5],[-.5,0,-.5],[-.89,.45,0]);quad(p,n,[.5,0,-.5],[0,1,-.5],[0,1,.5],[.5,0,.5],[.89,.45,0]);
+   for(const q of[[-.5,0,.5],[.5,0,.5],[0,1,.5]]){p.push(...q);n.push(0,0,1)}for(const q of[[.5,0,-.5],[-.5,0,-.5],[0,1,-.5]]){p.push(...q);n.push(0,0,-1)}P.roof=mk(p,n)}
+  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+}
+const hex=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
+const colCache={};const col=h=>colCache[h]||(colCache[h]=hex(h));
+let curMesh=null;
+function draw(mesh,m,color,emit=0,alpha=1){
+  if(curMesh!==mesh){P.bind(mesh);curMesh=mesh}
+  gl.uniformMatrix4fv(U.uM,false,m);gl.uniformMatrix3fv(U.uNM,false,M4.nrm(m));
+  gl.uniform3fv(U.uC,col(color));gl.uniform1f(U.uEmit,emit);gl.uniform1f(U.uA,alpha);
+  gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+}
+const box=(x,y,z,sx,sy,sz,color,ry=0)=>draw(P.box,chain(M4.T(x,y,z),M4.Y(ry),M4.S(sx,sy,sz)),color);
+const ball=(x,y,z,r,color,emit=0)=>draw(P.sph,chain(M4.T(x,y,z),M4.S(r,r,r)),color,emit);
+const cyl=(x,y,z,r,h,color)=>draw(P.cyl,chain(M4.T(x,y,z),M4.S(r,h,r)),color);
+const cone=(x,y,z,r,h,color)=>draw(P.cone,chain(M4.T(x,y,z),M4.S(r,h,r)),color);
+const roof=(x,y,z,w,h,d,color,ry=0)=>draw(P.roof,chain(M4.T(x,y,z),M4.Y(ry),M4.S(w,h,d)),color);
+
+/* ---------- environments ---------- */
+const ENV={
+  park:{sky:'#5ab8ff',fog:'#cdeeff',gnd:'#6cc24a',sun:[.5,1,.6]},
+  house:{sky:'#6ec3ff',fog:'#d8f0ff',gnd:'#7cc45a',sun:[.4,1,.7]},
+  market:{sky:'#62b9ff',fog:'#ffe9c7',gnd:'#d9c39a',sun:[.6,1,.5]},
+  pagoda:{sky:'#58b4f5',fog:'#fde7c6',gnd:'#e3d3ae',sun:[.3,1,.8]},
+  city:{sky:'#ff9a5a',fog:'#ffd9a8',gnd:'#8a8a99',sun:[-.6,.7,.6]},
+  school:{sky:'#62bdfc',fog:'#d6efff',gnd:'#77c25a',sun:[.5,1,.4]},
+  beach:{sky:'#3fb0f5',fog:'#c8f0ff',gnd:'#f2d59a',sun:[.4,1,.5]},
+  night:{sky:'#0b1a3f',fog:'#2c2a5e',gnd:'#1d4a35',sun:[.2,.8,.4]}
+};
+function sceneKey(n){n=n||'';if(/យប់|រាត្រី/.test(n))return'night';if(/សមុទ្រ|ឆ្នេរ|កោះ/.test(n))return'beach';if(/ក្រុង|ផ្លូវ/.test(n))return'city';if(/សាលា|រៀន/.test(n))return'school';if(/ផ្ទះ/.test(n))return'house';if(/ផ្សារ/.test(n))return'market';if(/វត្ត|ប្រាសាទ/.test(n))return'pagoda';return'park'}
+function tree(x,z,s){cyl(x,0,z,.12*s,1.3*s,'#7a4a26');ball(x,1.7*s,z,.75*s,'#2f9e44');ball(x-.4*s,1.4*s,z+.2,.5*s,'#37b24d');ball(x+.45*s,1.45*s,z-.1,.5*s,'#2b8a3e')}
+function palm(x,z,t){for(let i=0;i<6;i++)cyl(x+i*.05,i*.55,z,.13,.56,'#8d5a2b');
+  for(let i=0;i<6;i++){const a=i/6*Math.PI*2+Math.sin(t+i)*.05;draw(P.sph,chain(M4.T(x+.3,3.3,z),M4.Y(a),M4.Z(-.35),M4.T(.8,0,0),M4.S(.9,.08,.25)),'#2f9e44')}}
+function drawEnv(key,t){
+  const g=ENV[key];
+  box(0,-.05,-10,70,.1,50,g.gnd);
+  if(key==='night'){ball(9,9,-30,1.6,'#fff6c8',1);for(let i=0;i<40;i++)ball(-40+(i*37)%80,8+(i*13)%14,-45,.12,'#ffffff',1);tree(-5,-4,1.2);tree(5.5,-5,1.4);tree(-8,-8,1.6);return}
+  if(key==='beach'){box(0,-.02,-26,80,.05,30,'#1c9ad6');for(let i=0;i<8;i++)box(-14+i*4+Math.sin(t+i)*.6,.03,-11.5+Math.sin(t*1.3+i)*.3,2.4,.02,.12,'#e6faff');palm(-5,-3,t);palm(5.5,-4,t+1);palm(-9,-6,t+2);return}
+  if(key==='city'){box(0,.01,-3.6,70,.02,3,'#3d3d4a');for(let x=-30;x<30;x+=3)box(x+(t*2%3),.03,-3.6,1.4,.02,.15,'#ffffff');
+    const cs=['#5b4b8a','#7d6bb3','#463a73','#6a5aa0','#57508f'];for(let i=0;i<12;i++){const h=4+(i*7)%7,x=-16+i*2.9;box(x,h/2,-9-(i%3)*1.5,2.4,h,2.4,cs[i%5]);for(let k=1;k<h-.5;k+=1.2)box(x,k,-7.79-(i%3)*1.5,1.8,.45,.02,'#ffe58a')}return}
+  if(key==='house'){for(const x of[-2.4,2.4])for(const z of[-6,-3.6])cyl(x,0,z,.12,1.6,'#8b5a2b');
+    box(0,2.3,-4.8,5.4,1.4,3,'#c98a4b');roof(0,3,-4.8,6.2,1.6,3.6,'#b5442f');box(0,1.9,-3.28,1,1.2,.05,'#6b3b1e');box(-1.7,2.4,-3.28,.9,.6,.05,'#ffe8a3');box(1.7,2.4,-3.28,.9,.6,.05,'#ffe8a3');
+    for(let i=0;i<5;i++)box(0,1.5-i*.3,-2.9+i*.3,1,.06,.3,'#8b5a2b');tree(-6,-3,1.2);tree(6.5,-5,1.4);return}
+  if(key==='school'){box(0,1.6,-6,9,3.2,3,'#f7f3e8');roof(0,3.2,-6,10,1.4,3.6,'#d9480f');for(let x=-3.4;x<4;x+=1.7)box(x,2,-4.48,1,.8,.05,'#4dabf7');box(0,.8,-4.48,1.2,1.6,.05,'#845ef7');
+    cyl(6.5,0,-4,.05,4,'#777');box(7.1,3.7,-4,1.2,.25,.03,'#0b3d91');box(7.1,3.4,-4,1.2,.35,.03,'#d62828');box(7.1,3.1,-4,1.2,.25,.03,'#0b3d91');tree(-7,-3,1.2);return}
+  if(key==='market'){const aw=['#e03131','#1971c2','#f08c00','#2f9e44'],fr=['#ff922b','#fcc419','#e64980','#82c91e'];
+    for(let i=0;i<4;i++){const x=-6+i*4;box(x,.45,-4,2.8,.9,1.1,'#a0703c');for(let k=0;k<6;k++)ball(x-1.1+k*.44,1,-4,.18,fr[(i+k)%4]);
+      cyl(x-1.3,0,-4.4,.05,2.4,'#6b3b1e');cyl(x+1.3,0,-4.4,.05,2.4,'#6b3b1e');for(let k=0;k<6;k++)box(x-1.25+k*.5,2.45,-4.1,.5,.06,1.6,k%2?'#ffffff':aw[i])}
+    tree(-11,-7,1.4);tree(11,-7,1.3);return}
+  if(key==='pagoda'){box(0,.3,-7,8,.6,5,'#f1e6d0');box(0,1.9,-7,6,2.6,3.6,'#fff4dc');box(0,1.6,-5.18,1.2,2,.05,'#b8860b');
+    for(let i=0;i<5;i++)cyl(-2.6+i*1.3,.6,-5.1,.12,2.6,'#f4e6c8');
+    roof(0,3.2,-7,7.4,1.3,4.6,'#c2410c');roof(0,4.3,-7,5.6,1.1,3.6,'#9a3412');roof(0,5.2,-7,3.8,.9,2.6,'#c2410c');cone(0,5.9,-7,.25,1.6,'#f2c230');
+    palm(-7,-4,t);tree(7.5,-5,1.3);box(0,.05,-3,2,.1,4,'#e9dcc0');return}
+  tree(-5.5,-3,1.2);tree(6,-4,1.4);tree(-8,-8,1.6);tree(3,-9,1.1);
+  const fc=['#ff6b6b','#ffd43b','#f783ac','#ffffff'];for(let i=0;i<24;i++)ball(-7+(i*1.37)%14,.08,-1-(i*.71)%5,.09,fc[i%4]);
+  box(0,.02,-2.2,1.8,.04,9,'#d9c39a');
+}
+
+/* ---------- characters ---------- */
+const SHIRTS=['#3b82f6','#ff6fa3','#12b886','#f59f00','#7950f2','#e8590c','#1098ad'];
+const hashS=s=>{let h=0;for(const ch of s)h=(h*31+ch.codePointAt(0))>>>0;return h};
+function look(name,role){
+  const r=ROLES[role]||ROLES['បុរស'],h=hashS(name);
+  return{fem:r.fem,age:r.age,s:r.age==='kid'?.68:1,hs:r.age==='kid'?1.2:1,skin:['#e0a878','#ecb98f','#c98b5e','#d79d6f'][h%4],
+    hair:r.age==='old'?'#d9d9d9':r.age==='mid'?'#2b2b2b':['#1b1b1b','#2a1a12','#3b2416'][h%3],shirt:SHIRTS[h%SHIRTS.length],
+    low:r.fem?['#7b4bd6','#c2255c','#5f3dc4'][h%3]:['#2b2f42','#495057','#3b5bdb'][h%3]};
+}
+const ACT_LABEL=Object.fromEntries(ACTS.map(a=>[a[0],a[1]]));
+// returns pose for an action at time t (seconds since the action started)
+function pose(act,t,talk,ch){
+  const p={dx:0,dy:0,yaw:0,hip:0,tilt:0,roll:0,hx:0,hy:0,hr:0,la:[0,.12],ra:[0,-.12],ll:0,rl:0,eyes:1,mouth:talk,tears:0,zz:0};
+  const s=Math.sin,b=s(t*2)*.02;p.dy=b;
+  switch(act){
+    case'talk':p.ra=[-.5-s(t*3)*.35,-.35];p.la=[-.2,.15];p.hx=s(t*4)*.06;p.hy=s(t*1.3)*.15;break;
+    case'wave':p.ra=[-.2,-2.6+s(t*8)*.35];p.hr=s(t*4)*.08;break;
+    case'sampeah':{const k=Math.min(1,t*2);p.la=[-1.95*k,-.56*k];p.ra=[-1.95*k,.56*k];p.tilt=.35*k*(.6+.4*s(t*1.5));p.hx=.2*k;break}
+    case'walk':{const w=s(t*5);p.ll=w*.5;p.rl=-w*.5;p.la=[-w*.4,.1];p.ra=[w*.4,-.1];p.dx=s(t*.7)*1.4;p.yaw=Math.cos(t*.7)>0?Math.PI/2:-Math.PI/2;p.dy=Math.abs(w)*.04;break}
+    case'run':{const w=s(t*10);p.ll=w*.9;p.rl=-w*.9;p.la=[-w*.9,.2];p.ra=[w*.9,-.2];p.dx=s(t*1.2)*2;p.yaw=Math.cos(t*1.2)>0?Math.PI/2:-Math.PI/2;p.dy=Math.abs(w)*.1;p.tilt=.25;break}
+    case'jump':{const j=Math.abs(s(t*4.5));p.dy=j*.7;p.la=[0,2.4];p.ra=[0,-2.4];p.ll=-j*.4;p.rl=-j*.4;break}
+    case'dance':p.la=[0,2+s(t*6)*.5];p.ra=[0,-2-s(t*6+1)*.5];p.roll=s(t*4)*.15;p.yaw=s(t*1.5)*.8;p.dy=Math.abs(s(t*6))*.12;p.ll=s(t*6)*.3;p.rl=-s(t*6)*.3;break;
+    case'sit':p.hip=-.6;p.ll=-1.5;p.rl=-1.5;p.la=[-.5,.2];p.ra=[-.5,-.2];break;
+    case'eat':p.ra=[-2.4+s(t*6)*.25,.25];p.la=[-.6,.1];p.hx=s(t*6)*.06;p.mouth=Math.max(talk,Math.abs(s(t*6))*.6);break;
+    case'cry':p.la=[-2.4,-.5];p.ra=[-2.4,.5];p.hx=.25;p.hr=s(t*9)*.06;p.dy=Math.abs(s(t*9))*.02;p.tears=1;break;
+    case'laugh':p.tilt=-.2+s(t*10)*.04;p.la=[-.7,-.25];p.ra=[-.7,.25];p.hx=-.25;p.mouth=Math.max(talk,.6+s(t*12)*.3);break;
+    case'sleep':p.hip=-.6;p.ll=-1.5;p.rl=-1.5;p.hr=.45;p.hx=.3;p.eyes=0;p.la=[-.3,.2];p.ra=[-.3,-.2];p.zz=1;p.mouth=0;break;
+    case'point':p.ra=[-1.55,-.15];p.hy=-.2;break;
+    case'hug':p.la=[-1.4,-.25];p.ra=[-1.4,.25];p.dx=-Math.sign(ch.x||1)*Math.min(.6,t*.8);break;
+    case'nod':p.hx=Math.abs(s(t*5))*.3;break;
+    case'angry':p.la=[.35,.45];p.ra=[.35,-.45];p.dy=Math.abs(s(t*10))*.06;p.roll=s(t*12)*.04;p.hx=.15;break;
+    case'happy':p.dy=Math.abs(s(t*6))*.3;p.la=[0,2.2];p.ra=[0,-2.2];break;
+    case'surprised':{const k=Math.min(1,t*4);p.la=[-.3,1.8*k];p.ra=[-.3,-1.8*k];p.tilt=-.15*k;p.mouth=Math.max(talk,.8);break}
+    case'think':p.ra=[-2.1,.35];p.la=[-.9,-.5];p.hr=.18+s(t)*.05;p.hy=.2;break;
+  }
+  if(act!=='talk'&&talk>.05&&!['eat','laugh','surprised'].includes(act))p.mouth=talk;
+  return p;
+}
+function person(ch,p,t){
+  const L=look(ch.name,ch.role),s=L.s;
+  const root=chain(M4.T(ch.x+p.dx,p.dy,ch.z),M4.Y(ch.face+p.yaw),M4.S(s,s,s));
+  draw(P.sph,chain(M4.T(ch.x+p.dx,.01,ch.z),M4.S(.45*s,.005,.35*s)),'#000000',1,.25);
+  const hipY=.85+p.hip;
+  const hip=chain(root,M4.T(0,hipY,0));
+  for(const[side,ang]of[[-1,p.ll],[1,p.rl]]){
+    const leg=chain(hip,M4.T(side*.12,0,0),M4.X(ang));
+    draw(P.cyl,chain(leg,M4.S(.09,-.8,.09)),L.fem&&L.age!=='old'?L.skin:L.low);
+    draw(P.box,chain(leg,M4.T(0,-.82,.06),M4.S(.16,.08,.26)),'#2b2b2b');
+  }
+  const body=chain(hip,M4.X(p.tilt),M4.Z(p.roll));
+  if(L.fem)draw(P.cone,chain(body,M4.T(0,-.38,0),M4.S(.38,.75,.32)),L.low);
+  draw(P.box,chain(body,M4.T(0,.3,0),M4.S(.52,.62,.32)),L.shirt);
+  for(const[side,a]of[[-1,p.la],[1,p.ra]]){
+    const arm=chain(body,M4.T(side*.33,.55,0),M4.X(a[0]),M4.Z(-a[1]));
+    draw(P.cyl,chain(arm,M4.S(.075,-.58,.075)),L.shirt);
+    draw(P.sph,chain(arm,M4.T(0,-.62,0),M4.S(.08,.08,.08)),L.skin);
+    if(side===1&&L.age==='old'&&!p.zz&&Math.abs(a[0])<.7&&Math.abs(a[1])<.7)draw(P.cyl,chain(arm,M4.T(0,-.62,.05),M4.S(.025,-.85,.025)),'#6b3b1e');
+  }
+  const head=chain(body,M4.T(0,.7,0),M4.X(p.hx),M4.Y(p.hy),M4.Z(p.hr),M4.S(L.hs,L.hs,L.hs));
+  draw(P.cyl,chain(body,M4.T(0,.58,0),M4.S(.07,.14,.07)),L.skin);
+  draw(P.sph,chain(head,M4.T(0,.24,0),M4.S(.26,.27,.25)),L.skin);
+  if(L.age==='old'&&!L.fem){draw(P.sph,chain(head,M4.T(-.2,.28,-.05),M4.S(.1,.12,.15)),L.hair);draw(P.sph,chain(head,M4.T(.2,.28,-.05),M4.S(.1,.12,.15)),L.hair)}
+  else draw(P.sph,chain(head,M4.T(0,.31,-.03),M4.S(.275,.24,.27)),L.hair);
+  if(L.fem&&(L.age==='adult'||L.age==='kid'))draw(P.box,chain(head,M4.T(0,.05,-.15),M4.S(.48,.5,.16)),L.hair);
+  if(L.fem&&(L.age==='mid'||L.age==='old'))draw(P.sph,chain(head,M4.T(0,.5,-.12),M4.S(.13,.13,.13)),L.hair);
+  if(L.fem&&L.age==='kid')draw(P.sph,chain(head,M4.T(.2,.48,0),M4.S(.07,.07,.07)),'#ff4d6d');
+  const blink=((t+ch.seed)%3.6)<.12||!p.eyes;
+  for(const x of[-.09,.09]){
+    draw(P.sph,chain(head,M4.T(x,.27,.22),M4.S(.035,blink?.006:.045,.02)),'#1b1b1b');
+    draw(P.sph,chain(head,M4.T(x*1.9,.17,.19),M4.S(.04,.025,.01)),'#ff8fa3',0,.6);
+    if(L.age==='old'){draw(P.box,chain(head,M4.T(x,.27,.245),M4.S(.1,.012,.01)),'#333333');draw(P.box,chain(head,M4.T(x,.22,.245),M4.S(.1,.012,.01)),'#333333')}
+  }
+  if(L.age==='mid'&&!L.fem)draw(P.box,chain(head,M4.T(0,.15,.235),M4.S(.13,.025,.02)),'#2b2b2b');
+  const mo=Math.max(0,Math.min(1,p.mouth));
+  draw(P.sph,chain(head,M4.T(0,.1,.225),M4.S(.06,.012+mo*.045,.02)),'#8a1c2b');
+  if(p.tears)for(let i=0;i<2;i++){const k=((t*1.5+i*.5)%1);draw(P.sph,chain(head,M4.T(i?.1:-.1,.22-k*.3,.24),M4.S(.025,.035,.02)),'#4dabf7',.5)}
+  if(p.zz){const k=(t*.6)%1;draw(P.box,chain(head,M4.T(.3+k*.3,.6+k*.6,0),M4.S(.12*(1-k*.5),.12*(1-k*.5),.02)),'#ffffff',1,1-k)}
+}
+
+/* ---------- 2D overlays ---------- */
+const rr=(x,y,w,h,r)=>{c.beginPath();c.roundRect(x,y,w,h,r)};
+const wseg=('Segmenter' in Intl)?new Intl.Segmenter('km',{granularity:'word'}):null;
+function wrapLines(text,maxW){const parts=wseg?[...wseg.segment(text)].map(s=>s.segment):[...text];const lines=[];let cur='';
+  for(const p of parts){if(c.measureText(cur+p).width>maxW&&cur){lines.push(cur);cur=p.trimStart()}else cur+=p}if(cur)lines.push(cur);return lines}
+function subtitle(name,role,text,act){
+  c.font=`700 38px ${FONT}`;const lines=wrapLines(text,1040).slice(0,3),lh=58,h=lines.length*lh+30,y=H-h-20;
+  c.fillStyle='#000000b0';rr(90,y,1100,h,22);c.fill();
+  const r=ROLES[role]||{},color=r.narr?'#ffd43b':r.fem?'#ff9cc4':'#7cc4ff';
+  const label=name+(act&&ACT_LABEL[act]&&act!=='talk'?' · '+ACT_LABEL[act]:'');
+  c.font=`700 24px ${FONT}`;const nw=c.measureText(label).width+28;c.fillStyle=color;rr(110,y-22,nw,40,12);c.fill();c.fillStyle='#1b1733';c.textAlign='left';c.fillText(label,124,y+7);
+  c.font=`700 38px ${FONT}`;c.textAlign='center';lines.forEach((l,i)=>{c.lineWidth=6;c.strokeStyle='#000';c.strokeText(l,640,y+56+i*lh);c.fillStyle='#fff';c.fillText(l,640,y+56+i*lh)});
+}
+
+/* ---------- stage ---------- */
+const st={scene:'សួន',cast:[],speaker:null,role:null,text:'',acts:{},actT:0,titleA:0,title:'',end:0,fade:0,lineAct:null};
+const cam={e:[0,2.6,8],c:[0,1.1,0]};
+function castFor(items,idx){
+  const cast=[];for(let i=idx+1;i<items.length&&items[i].type!=='scene';i++){const it=items[i];if(!ROLES[it.role].narr&&!cast.some(x=>x.name===it.name))cast.push({name:it.name,role:it.role})}
+  const n=Math.min(cast.length,4);return cast.slice(0,4).map((m,i)=>({...m,x:n===1?0:-1.9+i*(3.8/(n-1)),z:(i%2)*-.4,face:0,seed:i*1.3}));
+}
+function setupStage(p,i){st.scene=p.items[i].name;st.cast=castFor(p.items,i)}
+let t0=performance.now();
+function frame(now){
+  const t=(now-t0)/1000,key=sceneKey(st.scene),env=ENV[key];
+  if(HAS3D){
+    // camera: wide shot, or move toward speaker
+    const sp=st.cast.find(m=>m.name===st.speaker);
+    const want=sp?{e:[sp.x*.55+Math.sin(t*.25)*.4,1.75,4.6],c:[sp.x*.8,1.25,0]}:{e:[Math.sin(t*.15)*1.2,2.5,7.6],c:[0,1.1,0]};
+    for(const k of['e','c'])for(let j=0;j<3;j++)cam[k][j]+=(want[k][j]-cam[k][j])*.03;
+    gl.viewport(0,0,W,H);const fc=col(env.fog);gl.clearColor(fc[0],fc[1],fc[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const vp=M4.mul(M4.persp(.8,W/H,.1,200),M4.look(cam.e,cam.c,[0,1,0]));
+    gl.uniformMatrix4fv(U.uVP,false,vp);gl.uniform3fv(U.uEye,cam.e);gl.uniform3fv(U.uSun,env.sun);gl.uniform3fv(U.uSky,col(env.sky));gl.uniform3fv(U.uGnd,col(env.gnd));gl.uniform3fv(U.uFog,col(env.fog));
+    gl.uniform1f(U.uDome,1);gl.depthMask(false);draw(P.sph,chain(M4.T(cam.e[0],cam.e[1],cam.e[2]),M4.S(150,150,150)),'#ffffff');gl.depthMask(true);gl.uniform1f(U.uDome,0);
+    drawEnv(key,t);
+    const lv=level(),at=t-st.actT;
+    for(const m of st.cast){
+      const act=st.acts[m.name]||(m.name===st.speaker?'talk':'idle');
+      m.face=sp&&sp!==m?Math.atan2(sp.x-m.x,3)*.6:0;
+      person(m,pose(act,at,m.name===st.speaker?lv:0,m),t);
+    }
+    c.drawImage(g3,0,0);
+  }else{c.fillStyle='#87ceeb';c.fillRect(0,0,W,H);c.fillStyle='#fff';c.font=`700 34px ${FONT}`;c.textAlign='center';c.fillText('ទូរស័ព្ទនេះមិនគាំទ្រ 3D (WebGL)',640,360)}
+  if(st.text)subtitle(st.speaker||'និទាន',st.role,st.text,st.lineAct);
+  if(st.titleA>0){c.globalAlpha=st.titleA;c.fillStyle='#25205acc';c.fillRect(0,0,W,H);c.fillStyle='#ffc93c';c.textAlign='center';c.font=`700 72px ${FONT}`;wrapLines(st.title,1100).forEach((l,i,a)=>c.fillText(l,640,370+(i-(a.length-1)/2)*96));c.globalAlpha=1}
+  if(st.end>0){c.globalAlpha=st.end;c.fillStyle='#25205aee';c.fillRect(0,0,W,H);c.fillStyle='#fff';c.textAlign='center';c.font=`700 96px ${FONT}`;c.fillText('ចប់',640,390);c.globalAlpha=1}
+  if(st.fade>0){c.fillStyle=`rgba(0,0,0,${st.fade})`;c.fillRect(0,0,W,H)}
+  requestAnimationFrame(frame);
+}
+setupStage(parse(ta.value),0);
+requestAnimationFrame(frame);
+
+/* ---------- sequencer ---------- */
+let run=0;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function tween(k,a,b,ms,id){const s=performance.now();while(run===id){const q=Math.min(1,(performance.now()-s)/ms);st[k]=a+(b-a)*q;if(q>=1)break;await sleep(16)}}
+function busy(on){busyNow=on;$('play').hidden=on;$('rec').hidden=on;$('stop').hidden=!on;$('gen').disabled=on}
+function assignActs(it){
+  const acts={},act=actFrom(it.tag,it.text);
+  if(ROLES[it.role].narr){
+    if(act){const named=st.cast.filter(m=>it.text.includes(m.name));for(const m of(named.length?named:st.cast))acts[m.name]=act}
+  }else acts[it.name]=act||'talk';
+  st.acts=acts;st.actT=(performance.now()-t0)/1000;st.lineAct=act;
+}
+async function start(record){
+  const id=++run;busy(true);
+  try{
+    await unlockAudio();
+    const p=parse(ta.value),lines=p.items.filter(i=>i.type==='line'),hasKey=!!$('azKey').value.trim();
+    if(record&&!hasKey){say$('ត្រូវការ Azure key ដើម្បីថតវីដេអូមានសំឡេង (⚙ ការកំណត់)');$('setDet').open=true;busy(false);return}
+    if(hasKey)for(let i=0;i<lines.length;i++){if(run!==id)return;say$(`កំពុងបង្កើតសំឡេង ${i+1}/${lines.length}…`);$('prog').style.width=(i/lines.length*100)+'%';lines[i].buf=await getAudio(lines[i])}
+    let total=(p.title?3:0)+2.5,el=0;for(const it of p.items)total+=it.type==='scene'?.8:(it.buf?it.buf.duration:it.text.length/9)+.5;
+    const prog=()=>{$('prog').style.width=Math.min(100,el/total*100)+'%'};
+    let rec=null,chunks=[];
+    if(record){
+      const vs=cv.captureStream(30),ms=new MediaStream([...vs.getVideoTracks(),...recDest.stream.getAudioTracks()]);
+      const types=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+      const mime=types.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+      rec=new MediaRecorder(ms,mime?{mimeType:mime,videoBitsPerSecond:3000000}:{});rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    }
+    Object.assign(st,{speaker:null,text:'',end:0,fade:0,titleA:0,acts:{},lineAct:null});setupStage(p,0);
+    say$(record?'🔴 កំពុងថត… សូមកុំបិទអេក្រង់':'កំពុងចាក់…');
+    if(rec){rec.start(500);await sleep(200)}
+    if(p.title){st.title=p.title;st.titleA=1;await sleep(2300);await tween('titleA',1,0,600,id);el+=3;prog()}
+    for(let i=0;i<p.items.length;i++){
+      const it=p.items[i];if(run!==id)break;
+      if(it.type==='scene'){if(i===0)continue;st.speaker=null;st.text='';st.acts={};await tween('fade',0,1,350,id);setupStage(p,i);await tween('fade',1,0,350,id);el+=.8}
+      else{const narr=ROLES[it.role].narr;st.speaker=narr?null:it.name;st.role=it.role;st.text=it.text;assignActs(it);
+        const s=performance.now();
+        if(it.buf)await playBuf(it.buf);else{deviceTalk=!narr;await speakDevice(it);deviceTalk=false}
+        if(run!==id)break;await sleep(500);el+=(performance.now()-s)/1000}
+      prog();
+    }
+    if(run===id){st.speaker=null;st.text='';st.acts={};await tween('end',0,1,500,id);await sleep(1600)}
+    if(rec){const done=new Promise(r=>rec.onstop=r);rec.stop();await done;
+      if(run===id)await saveVideo(new Blob(chunks,{type:rec.mimeType||'video/webm'}))}
+    if(run===id){$('prog').style.width='100%';if(!record)say$('ចប់ ✓')}
+  }catch(err){say$('កំហុស៖ '+err.message)}
+  if(run===id)busy(false);
+}
+async function saveVideo(blob){
+  const ext=/mp4/.test(blob.type)?'mp4':'webm',name='Rueng3D_'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext;
+  say$('កំពុងរក្សាទុកវីដេអូ…');
+  if(AND&&AND.saveFile){
+    const u=new Uint8Array(await blob.arrayBuffer()),parts=[];
+    for(let k=0;k<u.length;k+=24576){let s='';const sub=u.subarray(k,k+24576);for(let j=0;j<sub.length;j+=8192)s+=String.fromCharCode.apply(null,sub.subarray(j,j+8192));parts.push(btoa(s))}
+    const where=AND.saveFile(name,parts.join(''));say$(where?'✓ ទាញយករួច៖ '+where:'រក្សាទុកមិនបាន');
+  }else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();say$('✓ ទាញយក '+name)}
+}
+$('play').onclick=()=>start(false);
+$('rec').onclick=()=>start(true);
+$('stop').onclick=()=>{run++;if(curSrc)try{curSrc.stop()}catch(e){}if(window.speechSynthesis)speechSynthesis.cancel();Object.assign(st,{speaker:null,text:'',fade:0,titleA:0,end:0,acts:{}});$('prog').style.width='0';say$('');busy(false)};
+$('fs').onclick=()=>{document.body.classList.toggle('big')};
+document.fonts&&document.fonts.load(`700 38px "Noto Sans Khmer"`).catch(()=>{});
+window.__demo=(scene,acts,speaker)=>{st.scene=scene;st.cast=[{name:'ក',role:'ក្មេងប្រុស'},{name:'ខ',role:'យាយ'},{name:'គ',role:'ពូ'},{name:'ឃ',role:'នារី'}].map((m,i)=>({...m,x:-1.9+i*1.27,z:(i%2)*-.4,face:0,seed:i}));st.acts=acts;st.speaker=speaker||null;st.actT=(performance.now()-t0)/1000};
+}
+</script>
+</body>
+</html>
