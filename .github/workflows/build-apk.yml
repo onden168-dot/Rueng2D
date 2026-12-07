@@ -1,0 +1,756 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write project files
+        run: |
+          mkdir -p "$(dirname 'settings.gradle')"
+          cat > 'settings.gradle' <<'END_OF_FILE_0'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "Rueng2D"
+          include ':app'
+          END_OF_FILE_0
+          mkdir -p "$(dirname 'gradle.properties')"
+          cat > 'gradle.properties' <<'END_OF_FILE_1'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=false
+          END_OF_FILE_1
+          mkdir -p "$(dirname 'app/build.gradle')"
+          cat > 'app/build.gradle' <<'END_OF_FILE_2'
+          plugins {
+              id 'com.android.application' version '8.9.1'
+          }
+
+          android {
+              namespace 'com.vaiko.rueng2d'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.vaiko.rueng2d'
+                  minSdk 26
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                      // Signed with the debug key so the APK installs directly on a phone.
+                      signingConfig signingConfigs.debug
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          END_OF_FILE_2
+          mkdir -p "$(dirname 'app/src/main/AndroidManifest.xml')"
+          cat > 'app/src/main/AndroidManifest.xml' <<'END_OF_FILE_3'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+
+              <application
+                  android:label="រឿង 2D ខ្មែរ"
+                  android:icon="@drawable/ic_launcher"
+                  android:roundIcon="@drawable/ic_launcher"
+                  android:hardwareAccelerated="true"
+                  android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          END_OF_FILE_3
+          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_launcher.xml')"
+          cat > 'app/src/main/res/drawable/ic_launcher.xml' <<'END_OF_FILE_4'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#25205A" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#FFC93C" android:pathData="M54,54m-30,0a30,30 0,1 1,60 0a30,30 0,1 1,-60 0"/>
+              <path android:fillColor="#25205A" android:pathData="M46,40L72,54L46,68Z"/>
+              <path android:fillColor="#FF5A5F" android:pathData="M78,26m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0"/>
+          </vector>
+          END_OF_FILE_4
+          mkdir -p "$(dirname 'app/src/main/java/com/vaiko/rueng2d/MainActivity.java')"
+          cat > 'app/src/main/java/com/vaiko/rueng2d/MainActivity.java' <<'END_OF_FILE_5'
+          package com.vaiko.rueng2d;
+
+          import android.annotation.SuppressLint;
+          import android.app.Activity;
+          import android.content.ContentValues;
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.content.pm.ActivityInfo;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.FrameLayout;
+          import android.widget.Toast;
+
+          import org.json.JSONObject;
+
+          import java.io.ByteArrayOutputStream;
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.nio.charset.StandardCharsets;
+          import java.util.Iterator;
+
+          public class MainActivity extends Activity {
+              private WebView web;
+              private FrameLayout root;
+              private View fullView;
+              private WebChromeClient.CustomViewCallback fullCallback;
+
+              @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  root = new FrameLayout(this);
+                  root.setBackgroundColor(Color.parseColor("#25205a"));
+                  web = new WebView(this);
+                  root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+                  setContentView(root);
+
+                  WebSettings s = web.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setAllowFileAccess(true);
+                  s.setTextZoom(100);
+
+                  web.addJavascriptInterface(new Bridge(), "Android");
+                  web.setWebViewClient(new WebViewClient());
+                  web.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public void onShowCustomView(View view, CustomViewCallback callback) {
+                          if (fullView != null) { callback.onCustomViewHidden(); return; }
+                          fullView = view;
+                          fullCallback = callback;
+                          root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+                          web.setVisibility(View.GONE);
+                          setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                          getWindow().getDecorView().setSystemUiVisibility(
+                                  View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                          | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                      }
+
+                      @Override
+                      public void onHideCustomView() {
+                          if (fullView == null) return;
+                          root.removeView(fullView);
+                          fullView = null;
+                          web.setVisibility(View.VISIBLE);
+                          setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                          getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+                          if (fullCallback != null) fullCallback.onCustomViewHidden();
+                          fullCallback = null;
+                      }
+                  });
+                  web.loadUrl("file:///android_asset/index.html");
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (fullView != null) {
+                      web.evaluateJavascript("document.exitFullscreen&&document.exitFullscreen()", null);
+                      return;
+                  }
+                  if (web.canGoBack()) web.goBack();
+                  else super.onBackPressed();
+              }
+
+              private void js(final String code) {
+                  runOnUiThread(() -> web.evaluateJavascript(code, null));
+              }
+
+              private class Bridge {
+                  private final SharedPreferences prefs = getSharedPreferences("rueng2d", Context.MODE_PRIVATE);
+                  private File tmpFile;
+                  private OutputStream tmpOut;
+                  private String fileName, fileMime;
+
+                  @JavascriptInterface
+                  public String getPref(String k) { return prefs.getString(k, null); }
+
+                  @JavascriptInterface
+                  public void setPref(String k, String v) { prefs.edit().putString(k, v).apply(); }
+
+                  /** Runs an HTTP POST off the UI thread and returns the result to window.__resp(id, status, payload). */
+                  @JavascriptInterface
+                  public void request(final String id, final String url, final String method,
+                                      final String headersJson, final String body, final boolean binary) {
+                      new Thread(() -> {
+                          int status = 0;
+                          String payload;
+                          HttpURLConnection con = null;
+                          try {
+                              con = (HttpURLConnection) new URL(url).openConnection();
+                              con.setRequestMethod(method);
+                              con.setConnectTimeout(20000);
+                              con.setReadTimeout(60000);
+                              JSONObject h = new JSONObject(headersJson);
+                              Iterator<String> keys = h.keys();
+                              while (keys.hasNext()) { String k = keys.next(); con.setRequestProperty(k, h.getString(k)); }
+                              if (body != null) {
+                                  con.setDoOutput(true);
+                                  try (OutputStream os = con.getOutputStream()) { os.write(body.getBytes(StandardCharsets.UTF_8)); }
+                              }
+                              status = con.getResponseCode();
+                              InputStream in = status >= 400 ? con.getErrorStream() : con.getInputStream();
+                              byte[] bytes = in == null ? new byte[0] : readAll(in);
+                              payload = (binary && status < 400)
+                                      ? Base64.encodeToString(bytes, Base64.NO_WRAP)
+                                      : new String(bytes, StandardCharsets.UTF_8);
+                          } catch (Exception e) {
+                              payload = String.valueOf(e.getMessage());
+                          } finally {
+                              if (con != null) con.disconnect();
+                          }
+                          js("window.__resp(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(payload) + ")");
+                      }).start();
+                  }
+
+                  @JavascriptInterface
+                  public void beginFile(String name, String mime) {
+                      try {
+                          fileName = name;
+                          fileMime = mime;
+                          tmpFile = new File(getCacheDir(), "rec.tmp");
+                          tmpOut = new FileOutputStream(tmpFile);
+                      } catch (Exception e) { tmpOut = null; }
+                  }
+
+                  @JavascriptInterface
+                  public void appendFile(String b64) {
+                      try { if (tmpOut != null) tmpOut.write(Base64.decode(b64, Base64.DEFAULT)); } catch (Exception ignored) { }
+                  }
+
+                  /** Copies the recorded video into the phone's Movies/Rueng2D folder. Returns a readable location or "". */
+                  @JavascriptInterface
+                  public String finishFile() {
+                      try {
+                          tmpOut.close();
+                          String where;
+                          if (Build.VERSION.SDK_INT >= 29) {
+                              ContentValues cv = new ContentValues();
+                              cv.put(MediaStore.Video.Media.DISPLAY_NAME, fileName);
+                              cv.put(MediaStore.Video.Media.MIME_TYPE, fileMime);
+                              cv.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Rueng2D");
+                              Uri uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
+                              try (OutputStream os = getContentResolver().openOutputStream(uri);
+                                   InputStream is = new FileInputStream(tmpFile)) { copy(is, os); }
+                              where = "Movies/Rueng2D/" + fileName;
+                          } else {
+                              File dir = new File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "");
+                              dir.mkdirs();
+                              File out = new File(dir, fileName);
+                              try (OutputStream os = new FileOutputStream(out);
+                                   InputStream is = new FileInputStream(tmpFile)) { copy(is, os); }
+                              where = out.getAbsolutePath();
+                          }
+                          tmpFile.delete();
+                          final String msg = where;
+                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "✓ " + msg, Toast.LENGTH_LONG).show());
+                          return where;
+                      } catch (Exception e) {
+                          return "";
+                      }
+                  }
+              }
+
+              private static byte[] readAll(InputStream in) throws Exception {
+                  ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                  copy(in, bo);
+                  return bo.toByteArray();
+              }
+
+              private static void copy(InputStream in, OutputStream out) throws Exception {
+                  byte[] buf = new byte[65536];
+                  int n;
+                  while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                  in.close();
+              }
+          }
+          END_OF_FILE_5
+          mkdir -p "$(dirname 'app/src/main/assets/index.html')"
+          cat > 'app/src/main/assets/index.html' <<'END_OF_FILE_6'
+          <!DOCTYPE html>
+          <html lang="km">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>រឿង 2D ខ្មែរ</title>
+          <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Noto+Sans+Khmer:wght@500;700&display=swap" rel="stylesheet">
+          <style>
+          :root{--bg:#f2f0fb;--card:#fff;--ink:#1b1733;--mute:#5d5880;--frame:#25205a;--acc:#ffc93c;--act:#ff5a5f;--line:#dcd8ef}
+          @media (prefers-color-scheme:dark){:root{--bg:#13111f;--card:#1e1b30;--ink:#eeeaff;--mute:#a9a3cc;--line:#332e52}}
+          *{box-sizing:border-box;min-width:0}
+          body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Kantumruy Pro","Noto Sans Khmer",sans-serif}
+          h1,h2{line-height:1.25;margin:0}
+          button,select,textarea,input{font:inherit;color:inherit}
+          .top{padding:14px 14px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+          .top h1{font-size:24px}
+          #stage{margin:0 10px;background:var(--frame);border-radius:16px;padding:6px}
+          #stage:fullscreen{margin:0;border-radius:0;padding:0;display:grid;place-items:center;background:#000}
+          #cv{display:block;width:100%;aspect-ratio:16/9;border-radius:11px;background:#87ceeb}
+          #stage:fullscreen #cv{width:min(100vw,177.78vh);height:auto;border-radius:0}
+          .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px}
+          .btn{min-height:48px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}
+          .btn.go{background:var(--acc);color:#25205a;border-color:transparent}
+          .btn.rec{background:var(--act);color:#fff;border-color:transparent}
+          .btn.small{min-height:40px;padding:0 12px;font-size:14px}
+          .btn:disabled{opacity:.5}
+          #status{padding:0 12px;font-size:14px;color:var(--mute);min-height:22px}
+          .meter{height:6px;margin:4px 12px 0;border-radius:9px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--acc)}
+          .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 10px}
+          .card h2{font-size:18px;margin-bottom:8px}
+          textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:16px;line-height:1.8}
+          #script{min-height:300px}#idea{min-height:80px}
+          input[type=text],input[type=password],select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+          label{display:block;font-weight:600;margin:10px 0 4px;font-size:15px}
+          .hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+          .hint code{background:var(--bg);padding:1px 6px;border-radius:6px;font-family:inherit;color:var(--ink)}
+          .roles{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+          .role{min-height:38px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-size:14px;cursor:pointer}
+          .role b{color:var(--act)}
+          .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+          .warn{background:#fff3d1;color:#4a3a00;border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+          details summary{cursor:pointer;font-weight:700;font-size:18px;min-height:40px}
+          :focus-visible{outline:3px solid var(--act);outline-offset:2px}
+          @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+          </style>
+          </head>
+          <body>
+          <header class="top"><h1>រឿង 2D ខ្មែរ</h1><button class="btn small" id="fs">⛶ ពេញអេក្រង់</button></header>
+          <div id="stage"><canvas id="cv" width="1280" height="720"></canvas></div>
+          <div class="bar">
+            <button class="btn go" id="play">▶ មើលសាកល្បង</button>
+            <button class="btn rec" id="rec">🎬 បង្កើតវីដេអូ</button>
+            <button class="btn" id="stop" hidden>■ ឈប់</button>
+          </div>
+          <div class="meter"><i id="prog"></i></div>
+          <div id="status"></div>
+
+          <section class="card">
+            <h2>១. ប្រាប់គំនិតរឿង (AI សរសេរឲ្យ)</h2>
+            <textarea id="idea" placeholder="ឧ. ក្មេងប្រុសម្នាក់ជួយយាយលក់នំនៅផ្សារ ហើយបានរៀនពីភាពស្មោះត្រង់"></textarea>
+            <div class="row" style="margin-top:8px">
+              <button class="btn go" id="gen">✨ បង្កើតសាច់រឿង</button>
+              <select id="len" style="width:auto"><option value="30">៣០ វិនាទី</option><option value="60" selected>១ នាទី</option><option value="90">១.៥ នាទី</option></select>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>២. សាច់រឿង (កែបានផ្ទាល់)</h2>
+            <textarea id="script" spellcheck="false"></textarea>
+            <p class="hint">
+              រៀងរាល់បន្ទាត់៖ <code>ឈ្មោះ(តួ)៖ ពាក្យនិយាយ</code> ឬ <code>តួ៖ ពាក្យនិយាយ</code><br>
+              ប្តូរឆាក៖ <code>[ឆាក៖ ផ្សារ]</code> — សួន · ផ្ទះ · ផ្សារ · វត្ត · ក្រុង · សាលា · សមុទ្រ · យប់<br>
+              ចុចលើតួខាងក្រោម ដើម្បីស្តាប់សំឡេង៖
+            </p>
+            <div class="roles" id="roles"></div>
+          </section>
+
+          <section class="card">
+            <details id="setDet">
+              <summary>⚙ ការកំណត់ (API Key)</summary>
+              <label for="azKey">Azure Speech key — សំឡេង ពិសិដ្ឋ / ស្រីមុំ</label>
+              <input type="password" id="azKey" autocomplete="off">
+              <label for="azReg">Azure region</label>
+              <input type="text" id="azReg" value="southeastasia">
+              <label for="gmKey">Gemini API key — សម្រាប់ AI សរសេររឿង</label>
+              <input type="password" id="gmKey" autocomplete="off">
+              <label for="gmModel">Gemini model</label>
+              <input type="text" id="gmModel" value="gemini-2.5-flash">
+              <div class="row" style="margin-top:10px"><button class="btn" id="saveSet">រក្សាទុក</button></div>
+              <p class="hint">Azure៖ portal.azure.com → Create "Speech service" → Pricing F0 (ឥតគិតថ្លៃ ៥០ម៉ឺនតួអក្សរ/ខែ) → Keys and Endpoint។<br>Gemini៖ aistudio.google.com → Get API key (ឥតគិតថ្លៃ)។</p>
+            </details>
+            <div class="warn" id="keyWarn" hidden>មិនទាន់មាន Azure key ទេ — កំពុងប្រើសំឡេងទូរស័ព្ទជំនួស (មិនអាចថតសំឡេងចូលវីដេអូបាន)។ សូមបញ្ចូល key នៅក្នុង ⚙ ការកំណត់។</div>
+          </section>
+
+          <script>
+          {
+          const $=id=>document.getElementById(id);
+          const cv=$('cv'),c=cv.getContext('2d'),W=1280,H=720;
+          const FONT='"Noto Sans Khmer","Kantumruy Pro",sans-serif';
+          const AND=window.Android||null;
+          const say$=(m)=>{$('status').textContent=m};
+
+          /* ---------- storage ---------- */
+          const store={get(k){try{return AND?AND.getPref(k):localStorage.getItem(k)}catch(e){return null}},set(k,v){try{AND?AND.setPref(k,v):localStorage.setItem(k,v)}catch(e){}}};
+          for(const k of['azKey','azReg','gmKey','gmModel']){const v=store.get(k);if(v)$(k).value=v}
+          $('saveSet').onclick=()=>{for(const k of['azKey','azReg','gmKey','gmModel'])store.set(k,$(k).value.trim());checkKeys();say$('បានរក្សាទុក ✓')};
+          function checkKeys(){$('keyWarn').hidden=!!$('azKey').value.trim()}
+          checkKeys();if(!$('azKey').value.trim())$('setDet').open=true;
+
+          /* ---------- http (Android bridge avoids CORS) ---------- */
+          const pend={};let rid=0;
+          window.__resp=(id,status,payload)=>{const p=pend[id];if(p){delete pend[id];p({status,payload})}};
+          function b64ToBuf(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
+          async function http(url,headers,body,binary){
+            if(AND){
+              const id='r'+(++rid);
+              const r=await new Promise(res=>{pend[id]=res;AND.request(id,url,'POST',JSON.stringify(headers),body,!!binary)});
+              if(r.status<200||r.status>=300)throw new Error('HTTP '+r.status+' '+(binary?'':String(r.payload).slice(0,200)));
+              return binary?b64ToBuf(r.payload):r.payload;
+            }
+            const r=await fetch(url,{method:'POST',headers,body});
+            if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,200));
+            return binary?r.arrayBuffer():r.text();
+          }
+
+          /* ---------- roles ---------- */
+          const VOICE={M:'km-KH-PisethNeural',F:'km-KH-SreymomNeural'};
+          const ROLES={
+           'បុរស':{v:'M',p:0,r:0,age:'adult',fem:0},
+           'ពូ':{v:'M',p:-10,r:-6,age:'mid',fem:0},
+           'តា':{v:'M',p:-20,r:-18,age:'old',fem:0},
+           'ក្មេងប្រុស':{v:'M',p:32,r:6,age:'kid',fem:0},
+           'នារី':{v:'F',p:0,r:0,age:'adult',fem:1},
+           'មីង':{v:'F',p:-8,r:-5,age:'mid',fem:1},
+           'យាយ':{v:'F',p:-16,r:-20,age:'old',fem:1},
+           'ក្មេងស្រី':{v:'F',p:26,r:6,age:'kid',fem:1},
+           'និទាន':{v:'F',p:-4,r:-8,narr:1}
+          };
+          const ALIAS={'ប្រុស':'បុរស','បង':'បុរស','គ្រូ':'បុរស','ស្រី':'នារី','បងស្រី':'នារី','អ្នកគ្រូ':'នារី','ប៉ា':'ពូ','ឪពុក':'ពូ','ម៉ាក់':'មីង','ម្តាយ':'មីង','លោកតា':'តា','ជីតា':'តា','លោកយាយ':'យាយ','ជីដូន':'យាយ','ក្មេង':'ក្មេងប្រុស','កូនប្រុស':'ក្មេងប្រុស','កូនស្រី':'ក្មេងស្រី','អ្នកនិទាន':'និទាន','M':'បុរស','F':'នារី','N':'និទាន'};
+          const roleOf=s=>{s=(s||'').trim();return ROLES[s]?s:ALIAS[s]||null};
+          $('roles').innerHTML=Object.keys(ROLES).map(k=>{const r=ROLES[k];return`<button class="role" data-r="${k}">${k} <b>${r.v==='M'?'ពិសិដ្ឋ':'ស្រីមុំ'}</b></button>`}).join('');
+          $('roles').onclick=async e=>{const b=e.target.closest('.role');if(!b)return;const k=b.dataset.r;
+            try{await unlockAudio();say$('កំពុងបង្កើតសំឡេង '+k+'…');const buf=await getAudio({role:k,text:'សួស្តី! ខ្ញុំជា'+k+' រីករាយដែលបានជួបអ្នក។'});say$('');if(buf)playBuf(buf)}catch(err){say$('កំហុស៖ '+err.message)}};
+
+          /* ---------- parse ---------- */
+          const SAMPLE=`ចំណងជើង៖ ក្មេងស្មោះត្រង់
+          [ឆាក៖ ផ្សារ]
+          និទាន៖ នៅព្រឹកមួយ សុខា ជួយយាយលក់នំនៅផ្សារ។
+          យាយ(យាយ)៖ ចៅ! ជួយយាយរៀបនំនេះដាក់ឲ្យស្អាតផង។
+          សុខា(ក្មេងប្រុស)៖ បាទយាយ! ចៅនឹងធ្វើវាភ្លាមៗ។
+          មីងស្រី(មីង)៖ នំនេះថ្លៃប៉ុន្មានដែរ ចៅ?
+          សុខា(ក្មេងប្រុស)៖ មួយពាន់រៀលបាទមីង។
+          មីងស្រី(មីង)៖ នេះលុយ ពីរម៉ឺនរៀល។
+          និទាន៖ សុខាឃើញថាមីងឲ្យលុយលើស ហើយរត់តាមទៅប្រគល់វិញ។
+          [ឆាក៖ វត្ត]
+          សុខា(ក្មេងប្រុស)៖ មីង! មីងឲ្យលុយខ្ញុំលើសហើយ នេះលុយអាប់។
+          មីងស្រី(មីង)៖ អរគុណណាស់ចៅ! ចៅពិតជាក្មេងស្មោះត្រង់មែន។
+          តា(តា)៖ ល្អណាស់ចៅ ភាពស្មោះត្រង់គឺជាទ្រព្យដ៏មានតម្លៃបំផុត។`;
+          const ta=$('script');ta.value=store.get('script')||SAMPLE;
+          ta.addEventListener('input',()=>store.set('script',ta.value));
+
+          function parse(txt){
+            const items=[];let title='';
+            for(const raw of txt.split('\n')){
+              const l=raw.trim();if(!l)continue;
+              let m=l.match(/^\[\s*ឆាក\s*[៖:]\s*(.+?)\s*\]$/);if(m){items.push({type:'scene',name:m[1]});continue}
+              m=l.match(/^ចំណងជើង\s*[៖:]\s*(.+)$/);if(m){title=m[1];continue}
+              m=l.match(/^([^()៖:]{1,30}?)\s*(?:\(\s*([^)]+?)\s*\))?\s*[៖:]\s*(.+)$/);
+              if(m){
+                const name=m[1].trim();let role=roleOf(m[2])||roleOf(name);
+                if(!role&&!m[2]){items.push({type:'line',role:'និទាន',name:'និទាន',text:l});continue}
+                role=role||'បុរស';items.push({type:'line',role,name:ROLES[role].narr?'និទាន':name,text:m[3]});continue;
+              }
+              items.push({type:'line',role:'និទាន',name:'និទាន',text:l});
+            }
+            if(!items.some(i=>i.type==='scene'))items.unshift({type:'scene',name:'សួន'});
+            else if(items[0].type!=='scene')items.unshift({type:'scene',name:items.find(i=>i.type==='scene').name});
+            return{title,items};
+          }
+
+          /* ---------- AI story ---------- */
+          $('gen').onclick=async()=>{
+            const idea=$('idea').value.trim(),key=$('gmKey').value.trim();
+            if(!idea){say$('សូមសរសេរគំនិតរឿងជាមុនសិន');return}
+            if(!key){$('setDet').open=true;say$('សូមបញ្ចូល Gemini API key ក្នុង ⚙ ការកំណត់');return}
+            const secs=+$('len').value,lines=Math.round(secs/4.5);
+            const prompt=`You are a Khmer screenwriter for short 2D cartoons. Write a story in natural, spoken Khmer about: "${idea}".
+          It must take about ${secs} seconds to read aloud: ${lines-2} to ${lines+1} dialogue lines, each line short (under 25 Khmer words).
+          Output ONLY these lines, no markdown, no explanation:
+          ចំណងជើង៖ <short Khmer title>
+          [ឆាក៖ <one of: សួន, ផ្ទះ, ផ្សារ, វត្ត, ក្រុង, សាលា, សមុទ្រ, យប់>]
+          <Khmer character name>(<role>)៖ <what they say>
+          និទាន៖ <narration>
+          Allowed roles exactly: បុរស, នារី, ពូ, មីង, តា, យាយ, ក្មេងប្រុស, ក្មេងស្រី. Use at most 4 characters and 1 to 3 scenes. Each character keeps the same name and role throughout. Use the Khmer colon ៖.`;
+            $('gen').disabled=true;say$('AI កំពុងសរសេររឿង…');
+            try{
+              const model=$('gmModel').value.trim()||'gemini-2.5-flash';
+              const txt=await http(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,{'Content-Type':'application/json'},JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.9}}),false);
+              const j=JSON.parse(txt);let out=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+              out=out.replace(/```[a-z]*\n?/g,'').trim();
+              if(!out)throw new Error('AI មិនបានឆ្លើយ');
+              ta.value=out;store.set('script',out);say$('រួចរាល់! ចុច ▶ មើលសាកល្បង ឬ 🎬 បង្កើតវីដេអូ');
+            }catch(err){say$('កំហុស៖ '+err.message)}
+            $('gen').disabled=false;
+          };
+
+          /* ---------- audio ---------- */
+          let ac=null,master=null,analyser=null,recDest=null;
+          async function unlockAudio(){
+            if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();analyser=ac.createAnalyser();analyser.fftSize=512;
+              master.connect(analyser);master.connect(ac.destination);recDest=ac.createMediaStreamDestination();master.connect(recDest)}
+            if(ac.state==='suspended')await ac.resume();
+          }
+          const cache=new Map();
+          const esc=s=>s.replace(/[<>&'"]/g,ch=>({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[ch]));
+          const pct=n=>(n>=0?'+':'')+n+'%';
+          async function getAudio(it){
+            const key=$('azKey').value.trim();if(!key)return null;
+            const r=ROLES[it.role]||ROLES['បុរស'],ck=it.role+'|'+it.text;
+            if(cache.has(ck))return cache.get(ck);
+            const reg=($('azReg').value.trim()||'southeastasia').toLowerCase();
+            const ssml=`<speak version='1.0' xml:lang='km-KH'><voice name='${VOICE[r.v]}'><prosody pitch='${pct(r.p)}' rate='${pct(r.r)}'>${esc(it.text)}</prosody></voice></speak>`;
+            const ab=await http(`https://${reg}.tts.speech.microsoft.com/cognitiveservices/v1`,{'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':'audio-24khz-96kbitrate-mono-mp3','User-Agent':'Rueng2D'},ssml,true);
+            const buf=await ac.decodeAudioData(ab);cache.set(ck,buf);return buf;
+          }
+          let curSrc=null;
+          function playBuf(buf){return new Promise(res=>{const s=ac.createBufferSource();s.buffer=buf;s.connect(master);s.onended=()=>{curSrc=null;res()};curSrc=s;s.start()})}
+          function speakDevice(it){return new Promise(res=>{
+            const fb=it.text.length/9*1000+600;
+            if(!window.speechSynthesis){setTimeout(res,fb);return}
+            const u=new SpeechSynthesisUtterance(it.text);u.lang='km-KH';const r=ROLES[it.role];u.pitch=1+r.p/40;u.rate=1+r.r/100;
+            let d=false;const f=()=>{if(!d){d=true;res()}};u.onend=f;u.onerror=f;speechSynthesis.speak(u);setTimeout(f,fb*2.5+3000)})}
+          const amp=new Uint8Array(512);
+          function level(){if(!analyser||!curSrc)return deviceTalk?Math.max(0,Math.sin(performance.now()/60)):0;analyser.getByteTimeDomainData(amp);let s=0;for(const v of amp){const d=(v-128)/128;s+=d*d}return Math.min(1,Math.sqrt(s/amp.length)*6)}
+          let deviceTalk=false;
+
+          /* ---------- drawing ---------- */
+          const rr=(x,y,w,h,r)=>{c.beginPath();c.roundRect(x,y,w,h,r)};
+          const circ=(x,y,r,f)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=f;c.fill()};
+          function sceneKey(n){n=n||'';if(/យប់|រាត្រី/.test(n))return'night';if(/សមុទ្រ|ឆ្នេរ|កោះ/.test(n))return'beach';if(/ក្រុង|ផ្លូវ/.test(n))return'city';if(/សាលា|រៀន/.test(n))return'school';if(/ផ្ទះ/.test(n))return'house';if(/ផ្សារ/.test(n))return'market';if(/វត្ត|ប្រាសាទ/.test(n))return'pagoda';return'park'}
+          function tree(x,y,s){c.fillStyle='#7a4a26';c.fillRect(x-8*s,y-70*s,16*s,70*s);circ(x,y-95*s,48*s,'#2f9e44');circ(x-30*s,y-75*s,34*s,'#37b24d');circ(x+30*s,y-78*s,34*s,'#2b8a3e')}
+          function palm(x,y,t){c.strokeStyle='#8d5a2b';c.lineWidth=14;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+30,y-120,x+10,y-230);c.stroke();c.fillStyle='#2f9e44';for(let i=0;i<6;i++){c.save();c.translate(x+10,y-230);c.rotate(i/6*Math.PI*2+Math.sin(t+i)*0.08);c.beginPath();c.ellipse(55,0,60,14,0.3,0,7);c.fill();c.restore()}}
+          function bg(key,t){
+            const night=key==='night',g=c.createLinearGradient(0,0,0,H);
+            if(night){g.addColorStop(0,'#0b1a3f');g.addColorStop(1,'#3b2f6e')}else if(key==='city'){g.addColorStop(0,'#ff9a5a');g.addColorStop(1,'#ffd59e')}else{g.addColorStop(0,'#5ab8ff');g.addColorStop(1,'#c6ecff')}
+            c.fillStyle=g;c.fillRect(0,0,W,H);
+            if(night){for(let i=0;i<70;i++){c.globalAlpha=0.5+0.5*Math.sin(t*2+i);circ((i*173)%W,(i*97)%380,1.5+(i%3),'#fff')}c.globalAlpha=1;circ(1050,110,46,'#fff6c8');circ(1070,98,42,'#0f1f48')}
+            else circ(key==='city'?640:1080,key==='city'?330:110,key==='city'?90:52,key==='city'?'#ffef9a':'#ffe066');
+            if(!night)for(let i=0;i<4;i++){const x=((i*380+t*18)%1600)-180,y=70+(i*38)%120;c.fillStyle='#ffffffdd';c.beginPath();c.ellipse(x,y,70,22,0,0,7);c.ellipse(x+40,y-14,46,22,0,0,7);c.ellipse(x-36,y-6,40,18,0,0,7);c.fill()}
+            const gy=560;
+            if(key==='beach'){
+              c.fillStyle='#1c9ad6';c.fillRect(0,330,W,140);c.fillStyle='#4cc3f0';c.fillRect(0,330,W,22);
+              c.strokeStyle='#ffffffaa';c.lineWidth=3;for(let i=0;i<9;i++){const x=(i*160+t*30)%1400-80;c.beginPath();c.arc(x,400+(i%3)*22,18,Math.PI*1.1,Math.PI*1.9);c.stroke()}
+              c.fillStyle='#f6d998';c.beginPath();c.moveTo(0,470);for(let x=0;x<=W;x+=40)c.lineTo(x,462+Math.sin(x/90+t)*6);c.lineTo(W,H);c.lineTo(0,H);c.fill();palm(110,560,t);palm(1160,580,t+1);return}
+            if(key==='city'){
+              const cols=['#5b4b8a','#7d6bb3','#463a73','#6a5aa0'];
+              for(let i=0;i<11;i++){const w=110,h=160+(i*67)%180,x=i*120-10;c.fillStyle=cols[i%4];c.fillRect(x,gy-80-h,w,h+10);c.fillStyle='#ffe58a';for(let yy=gy-60-h;yy<gy-100;yy+=34)for(let xx=x+14;xx<x+w-20;xx+=30)if(((xx+yy)/7|0)%3)c.fillRect(xx,yy,14,18)}
+              c.fillStyle='#3d3d4a';c.fillRect(0,gy-80,W,H);c.fillStyle='#fff';for(let x=-(t*120%120);x<W;x+=120)c.fillRect(x,gy+40,60,8);c.fillStyle='#8a8a99';c.fillRect(0,gy-80,W,20);return}
+            c.fillStyle=night?'#1f5a3a':'#8fd16a';c.beginPath();c.ellipse(300,gy,520,150,0,Math.PI,0);c.ellipse(980,gy+10,560,170,0,Math.PI,0);c.fill();
+            c.fillStyle=night?'#1a4a30':(key==='market'||key==='pagoda'?'#d9c39a':'#69c24a');c.fillRect(0,gy-20,W,H);
+            if(key==='house'){
+              c.fillStyle='#8b5a2b';for(const x of[440,520,760,840])c.fillRect(x,gy-150,14,140);
+              c.fillStyle='#c98a4b';c.fillRect(420,gy-290,450,150);c.fillStyle='#b5442f';c.beginPath();c.moveTo(390,gy-280);c.lineTo(645,gy-410);c.lineTo(900,gy-280);c.fill();
+              c.fillStyle='#6b3b1e';c.fillRect(610,gy-240,70,100);c.fillStyle='#ffe8a3';c.fillRect(470,gy-250,80,60);c.fillRect(740,gy-250,80,60);tree(1130,gy,1);tree(170,gy,0.9);
+            }else if(key==='school'){
+              c.fillStyle='#f7f3e8';c.fillRect(330,gy-280,620,260);c.fillStyle='#d9480f';c.beginPath();c.moveTo(300,gy-270);c.lineTo(640,gy-370);c.lineTo(980,gy-270);c.fill();
+              c.fillStyle='#4dabf7';for(let x=370;x<900;x+=110)c.fillRect(x,gy-230,70,60);c.fillStyle='#845ef7';c.fillRect(600,gy-150,80,130);
+              c.fillStyle='#555';c.fillRect(1080,gy-330,8,310);c.fillStyle='#0b3d91';c.fillRect(1088,gy-330,110,24);c.fillStyle='#d62828';c.fillRect(1088,gy-306,110,30);c.fillStyle='#0b3d91';c.fillRect(1088,gy-276,110,24);tree(160,gy,1);
+            }else if(key==='market'){
+              const aw=[['#e03131','#fff'],['#1971c2','#fff'],['#f08c00','#fff'],['#2f9e44','#fff']],fr=['#ff922b','#fcc419','#e64980','#82c91e'];
+              for(let i=0;i<4;i++){const x=40+i*320;c.fillStyle='#8b5a2b';c.fillRect(x+10,gy-260,10,200);c.fillRect(x+250,gy-260,10,200);
+                for(let k=0;k<6;k++){c.fillStyle=aw[i][k%2];c.beginPath();c.moveTo(x+k*45,gy-270);c.lineTo(x+k*45+45,gy-270);c.lineTo(x+k*45+45,gy-230);c.quadraticCurveTo(x+k*45+22,gy-210,x+k*45,gy-230);c.fill()}
+                c.fillStyle='#a0703c';c.fillRect(x,gy-110,270,22);for(let k=0;k<8;k++)circ(x+22+k*32,gy-122,13,fr[(i+k)%4])}
+            }else if(key==='pagoda'){
+              c.fillStyle='#f1e6d0';c.fillRect(380,gy-120,520,100);c.fillStyle='#e8d9b8';for(let k=0;k<4;k++)c.fillRect(560-k*0,gy-20-k*0,160,10);
+              c.fillStyle='#fff4dc';c.fillRect(430,gy-260,420,140);c.fillStyle='#b8860b';c.fillRect(600,gy-220,80,100);
+              const roof=(y,w,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(640-w,y);c.quadraticCurveTo(640-w+30,y-20,640-w/2,y-60);c.lineTo(640+w/2,y-60);c.quadraticCurveTo(640+w-30,y-20,640+w,y);c.fill();c.strokeStyle='#f2c230';c.lineWidth=6;c.stroke()};
+              roof(gy-250,260,'#c2410c');roof(gy-300,200,'#9a3412');roof(gy-350,140,'#c2410c');
+              c.fillStyle='#f2c230';c.beginPath();c.moveTo(625,gy-410);c.lineTo(640,gy-500);c.lineTo(655,gy-410);c.fill();
+              palm(150,gy,t);tree(1150,gy,1);
+            }else{
+              tree(140,gy,1.2);tree(1140,gy,1.1);tree(980,gy-40,0.7);tree(330,gy-50,0.6);
+              if(!night){const fc=['#ff6b6b','#ffd43b','#f783ac','#fff'];for(let i=0;i<26;i++)circ((i*97)%W,gy+30+(i*41)%140,6,fc[i%4])}
+            }
+          }
+          const SHIRTS=['#3b82f6','#ff6fa3','#12b886','#f59f00','#7950f2','#e8590c','#1098ad'];
+          const hash=s=>{let h=0;for(const ch of s)h=(h*31+ch.codePointAt(0))>>>0;return h};
+          function look(name,role){
+            const r=ROLES[role]||ROLES['បុរស'],h=hash(name);
+            return{fem:r.fem,age:r.age,scale:r.age==='kid'?0.72:1,skin:['#e0a878','#ecb98f','#c98b5e','#d79d6f'][h%4],
+              hair:r.age==='old'?'#d9d9d9':r.age==='mid'?'#2b2b2b':['#1b1b1b','#2a1a12','#3b2416'][h%3],shirt:SHIRTS[h%SHIRTS.length],low:r.fem?['#7b4bd6','#c2255c','#5f3dc4'][h%3]:['#2b2f42','#495057','#3b5bdb'][h%3]};
+          }
+          function person(x,by,p,s){
+            const t=s.t,bob=Math.sin(t*2+x)*3+(s.active?Math.abs(Math.sin(t*7))*4:0),d=s.face;
+            c.save();c.translate(x,by);c.scale(p.scale,p.scale);const y=-bob;
+            c.fillStyle='#0003';c.beginPath();c.ellipse(0,4+bob,70,14,0,0,7);c.fill();
+            if(p.fem&&p.age!=='old'&&p.age!=='mid'){c.fillStyle=p.hair;rr(-58,y-330,116,170,40);c.fill()}
+            c.fillStyle=p.low;
+            if(p.fem){c.beginPath();c.moveTo(-48,y-120);c.lineTo(48,y-120);c.lineTo(70,y-30);c.lineTo(-70,y-30);c.fill();c.fillStyle=p.skin;c.fillRect(-30,y-30,16,28);c.fillRect(14,y-30,16,28)}
+            else{rr(-40,y-120,36,118,10);c.fill();rr(4,y-120,36,118,10);c.fill()}
+            c.fillStyle='#222';rr(-44,y-8,42,14,7);c.fill();rr(2,y-8,42,14,7);c.fill();
+            c.fillStyle=p.shirt;rr(-55,y-215,110,110,26);c.fill();
+            c.strokeStyle=p.skin;c.lineWidth=18;c.lineCap='round';const wave=s.active?Math.sin(t*6)*0.6:0;
+            c.beginPath();c.moveTo(-50*d,y-195);c.lineTo(-72*d,y-120);c.stroke();
+            c.beginPath();c.moveTo(50*d,y-195);c.lineTo((78+wave*20)*d,y-(130+(s.active?50+wave*30:0)));c.stroke();
+            if(p.age==='old'){c.strokeStyle='#6b3b1e';c.lineWidth=8;c.beginPath();c.moveTo(-74*d,y-120);c.lineTo(-80*d,y+2);c.stroke()}
+            c.fillStyle=p.skin;c.fillRect(-12,y-232,24,22);circ(0,y-280,58,p.skin);
+            c.fillStyle=p.hair;c.beginPath();
+            if(p.fem){c.arc(0,y-292,60,Math.PI*1.02,Math.PI*1.98);c.fill();if(p.age==='old'||p.age==='mid')circ(0,y-345,22,p.hair);else circ(44*d,y-330,13,'#ff4d6d')}
+            else if(p.age==='old'){c.arc(0,y-290,60,Math.PI*1.1,Math.PI*1.25);c.lineTo(0,y-290);c.fill();c.beginPath();c.arc(0,y-290,60,Math.PI*1.75,Math.PI*1.9);c.lineTo(0,y-290);c.fill()}
+            else{c.arc(0,y-288,60,Math.PI*1.05,Math.PI*1.95);c.lineTo(52,y-300);c.quadraticCurveTo(0,y-318,-52,y-300);c.fill()}
+            const ex=8*d;c.fillStyle='#1b1b1b';
+            for(const o of[-22,22]){if(s.blink)c.fillRect(ex+o-9,y-285,18,3);else{c.beginPath();c.ellipse(ex+o,y-284,7,10,0,0,7);c.fill();circ(ex+o+2,y-288,2.5,'#fff');c.fillStyle='#1b1b1b'}
+              c.fillStyle=p.age==='old'?'#bbb':'#1b1b1b';c.fillRect(ex+o-10,y-306-(s.active?3:0),20,4);c.fillStyle='#1b1b1b'}
+            if(p.age==='old'){c.strokeStyle='#333';c.lineWidth=3;for(const o of[-22,22]){c.beginPath();c.arc(ex+o,y-284,15,0,7);c.stroke()}c.beginPath();c.moveTo(ex-7,y-284);c.lineTo(ex+7,y-284);c.stroke()}
+            if(p.age==='mid'&&!p.fem){c.fillStyle='#2b2b2b';rr(ex-18,y-266,36,7,4);c.fill()}
+            circ(ex-34,y-262,9,'#ff8fa355');circ(ex+34,y-262,9,'#ff8fa355');
+            if(s.talk>0.06){c.fillStyle='#8a1c2b';c.beginPath();c.ellipse(ex,y-248,13,3+s.talk*13,0,0,7);c.fill()}
+            else{c.strokeStyle='#8a1c2b';c.lineWidth=4;c.beginPath();c.arc(ex,y-258,14,0.2*Math.PI,0.8*Math.PI);c.stroke()}
+            c.restore();
+          }
+          const wseg=('Segmenter' in Intl)?new Intl.Segmenter('km',{granularity:'word'}):null;
+          function wrapLines(text,maxW){const parts=wseg?[...wseg.segment(text)].map(s=>s.segment):[...text];const lines=[];let cur='';
+            for(const p of parts){if(c.measureText(cur+p).width>maxW&&cur){lines.push(cur);cur=p.trimStart()}else cur+=p}if(cur)lines.push(cur);return lines}
+          function subtitle(name,role,text){
+            c.font=`700 38px ${FONT}`;const lines=wrapLines(text,1040).slice(0,3),lh=58,h=lines.length*lh+30,y=H-h-20;
+            c.fillStyle='#000000b0';rr(90,y,1100,h,22);c.fill();
+            const r=ROLES[role]||{},col=r.narr?'#ffd43b':r.fem?'#ff9cc4':'#7cc4ff';
+            c.font=`700 24px ${FONT}`;const nw=c.measureText(name).width+28;c.fillStyle=col;rr(110,y-22,nw,40,12);c.fill();c.fillStyle='#1b1733';c.textAlign='left';c.fillText(name,124,y+7);
+            c.font=`700 38px ${FONT}`;c.textAlign='center';lines.forEach((l,i)=>{c.lineWidth=6;c.strokeStyle='#000';c.strokeText(l,640,y+56+i*lh);c.fillStyle='#fff';c.fillText(l,640,y+56+i*lh)});
+          }
+
+          /* ---------- stage state + render loop ---------- */
+          const st={scene:'សួន',cast:[],speaker:null,role:null,text:'',titleA:0,title:'',end:0,fade:0};
+          function castFor(items,idx){
+            const cast=[];for(let i=idx+1;i<items.length&&items[i].type!=='scene';i++){const it=items[i];if(!ROLES[it.role].narr&&!cast.some(x=>x.name===it.name))cast.push({name:it.name,role:it.role})}
+            return cast.slice(0,4);
+          }
+          let t0=performance.now();
+          function frame(now){
+            const t=(now-t0)/1000;bg(sceneKey(st.scene),t);
+            const n=st.cast.length,lv=level();
+            st.cast.forEach((m,i)=>{const x=n===1?640:260+i*(760/(n-1));const p=look(m.name,m.role);const act=st.speaker===m.name;
+              person(x,640,p,{t,face:x<640?1:-1,blink:((t+i*1.3)%3.4)<0.12,active:act,talk:act?lv:0})});
+            if(st.text)subtitle(st.speaker||'និទាន',st.role,st.text);
+            if(st.titleA>0){c.globalAlpha=st.titleA;c.fillStyle='#25205acc';c.fillRect(0,0,W,H);c.fillStyle='#ffc93c';c.textAlign='center';c.font=`700 72px ${FONT}`;wrapLines(st.title,1100).forEach((l,i,a)=>c.fillText(l,640,370+(i-(a.length-1)/2)*96));c.globalAlpha=1}
+            if(st.end>0){c.globalAlpha=st.end;c.fillStyle='#25205aee';c.fillRect(0,0,W,H);c.fillStyle='#fff';c.textAlign='center';c.font=`700 96px ${FONT}`;c.fillText('ចប់',640,390);c.globalAlpha=1}
+            if(st.fade>0){c.fillStyle=`rgba(0,0,0,${st.fade})`;c.fillRect(0,0,W,H)}
+            requestAnimationFrame(frame);
+          }
+          requestAnimationFrame(frame);
+          {const p=parse(ta.value);st.scene=p.items[0].name;st.cast=castFor(p.items,0)}
+
+          /* ---------- sequencer ---------- */
+          let run=0;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          async function tween(k,a,b,ms,id){const s=performance.now();while(run===id){const q=Math.min(1,(performance.now()-s)/ms);st[k]=a+(b-a)*q;if(q>=1)break;await sleep(16)}}
+          function busy(on){$('play').hidden=on;$('rec').hidden=on;$('stop').hidden=!on;$('gen').disabled=on}
+          async function start(record){
+            const id=++run;busy(true);
+            try{
+              await unlockAudio();
+              const p=parse(ta.value),lines=p.items.filter(i=>i.type==='line');
+              const hasKey=!!$('azKey').value.trim();
+              if(record&&!hasKey){say$('ត្រូវការ Azure key ដើម្បីថតវីដេអូមានសំឡេង (⚙ ការកំណត់)');$('setDet').open=true;busy(false);return}
+              if(hasKey){for(let i=0;i<lines.length;i++){if(run!==id)return;say$(`កំពុងបង្កើតសំឡេង ${i+1}/${lines.length}…`);$('prog').style.width=(i/lines.length*100)+'%';lines[i].buf=await getAudio(lines[i])}}
+              let total=(p.title?3:0)+2.5,el=0;for(const it of p.items)total+=it.type==='scene'?0.8:(it.buf?it.buf.duration:it.text.length/9)+0.4;
+              const prog=()=>{$('prog').style.width=Math.min(100,el/total*100)+'%'};
+              let rec=null,chunks=[];
+              if(record){
+                const vs=cv.captureStream(30),ms=new MediaStream([...vs.getVideoTracks(),...recDest.stream.getAudioTracks()]);
+                const types=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+                const mime=types.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+                rec=new MediaRecorder(ms,mime?{mimeType:mime,videoBitsPerSecond:2500000}:{});rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+              }
+              Object.assign(st,{speaker:null,text:'',end:0,fade:0,titleA:0,scene:p.items[0].name,cast:castFor(p.items,0)});
+              say$(record?'🔴 កំពុងថត… សូមកុំបិទអេក្រង់':'កំពុងចាក់…');
+              if(rec){rec.start(500);await sleep(200)}
+              if(p.title){st.title=p.title;st.titleA=1;await sleep(2300);await tween('titleA',1,0,600,id);el+=3;prog()}
+              for(let i=0;i<p.items.length;i++){
+                const it=p.items[i];if(run!==id)break;
+                if(it.type==='scene'){if(i===0){st.cast=castFor(p.items,0);continue}st.speaker=null;st.text='';await tween('fade',0,1,350,id);st.scene=it.name;st.cast=castFor(p.items,i);await tween('fade',1,0,350,id);el+=0.8}
+                else{st.speaker=ROLES[it.role].narr?null:it.name;st.role=it.role;st.text=it.text;if(ROLES[it.role].narr)st.speaker=null;
+                  const s=performance.now();
+                  if(it.buf)await playBuf(it.buf);else{deviceTalk=!ROLES[it.role].narr;await speakDevice(it);deviceTalk=false}
+                  if(run!==id)break;await sleep(400);el+=(performance.now()-s)/1000}
+                prog();
+              }
+              if(run===id){st.speaker=null;st.text='';await tween('end',0,1,500,id);await sleep(1600)}
+              if(rec){const done=new Promise(r=>rec.onstop=r);rec.stop();await done;
+                if(run===id){const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});await saveVideo(blob)}}
+              if(run===id){$('prog').style.width='100%';if(!record)say$('ចប់ ✓')}
+            }catch(err){say$('កំហុស៖ '+err.message)}
+            if(run===id)busy(false);
+          }
+          async function saveVideo(blob){
+            const ext=/mp4/.test(blob.type)?'mp4':'webm',name='Rueng2D_'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext;
+            say$('កំពុងរក្សាទុកវីដេអូ…');
+            if(AND){
+              const u=new Uint8Array(await blob.arrayBuffer()),CH=393216;AND.beginFile(name,blob.type.split(';')[0]);
+              for(let i=0;i<u.length;i+=CH){const sub=u.subarray(i,i+CH);let s='';for(let k=0;k<sub.length;k+=8192)s+=String.fromCharCode.apply(null,sub.subarray(k,k+8192));AND.appendFile(btoa(s))}
+              const where=AND.finishFile();say$(where?'✓ រក្សាទុករួច៖ '+where:'រក្សាទុកមិនបាន');
+            }else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();say$('✓ ទាញយក '+name)}
+          }
+          $('play').onclick=()=>start(false);
+          $('rec').onclick=()=>start(true);
+          $('stop').onclick=()=>{run++;if(curSrc)try{curSrc.stop()}catch(e){}if(window.speechSynthesis)speechSynthesis.cancel();Object.assign(st,{speaker:null,text:'',fade:0,titleA:0,end:0});$('prog').style.width='0';say$('');busy(false)};
+          $('fs').onclick=async()=>{try{await $('stage').requestFullscreen()}catch(e){}};
+          document.fonts&&document.fonts.load(`700 38px "Noto Sans Khmer"`).catch(()=>{});
+          }
+          </script>
+          </body>
+          </html>
+          END_OF_FILE_6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build APK
+        run: |
+          gradle :app:assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/*.apk Rueng2D.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rueng2D-apk
+          path: Rueng2D.apk
+      - name: Publish APK as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Rueng2D v1.0.${{ github.run_number }}
+          files: Rueng2D.apk
